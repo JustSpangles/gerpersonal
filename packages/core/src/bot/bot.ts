@@ -63,7 +63,7 @@ const text = (body: string): OutgoingMessage => ({ type: 'text', text: body });
 
 /** `sí`, `Si!`, `SÍ.` → `si`; `no`, `No.` → `no`; cualquier otra cosa → `null`. */
 function yesOrNo(message: IncomingMessage): 'si' | 'no' | null {
-  if (message.photo) return null;
+  if (message.photo || message.photoFailed) return null;
   const word = normalizeText(message.text).replace(/[.!¡]+/g, '');
   return word === 'si' || word === 'no' ? word : null;
 }
@@ -232,6 +232,7 @@ export function createBot(deps: BotDeps): Bot {
   // --- Entrada -----------------------------------------------------------------
 
   function process(from: string, message: IncomingMessage): OutgoingMessage[] {
+    if (message.photoFailed) return [text(msg.photoDownloadFailed)];
     if (message.photo) return [text(handlePhoto(message, message.photo))];
 
     const body = message.text.trim();

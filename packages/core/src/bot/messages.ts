@@ -205,6 +205,8 @@ export const photoType = '⚠️ Solo guardo fotos (JPG, PNG o WebP).';
 
 export const photoAfterError = '📷 La foto no la guardé: mandala de nuevo cuando esté bien el registro.';
 
+export const photoDownloadFailed = '⚠️ No pude bajar la foto de WhatsApp. Mandala de nuevo.';
+
 // --- Otros ---------------------------------------------------------------------
 
 export const notUnderstood = (text: string) => `🤔 No entendí «${short(text)}». Escribí *ayuda* para ver los comandos.`;

@@ -270,6 +270,15 @@ describe('fotos', () => {
     );
     expect(listAttachments(t.ctx.db, 'F1')).toEqual([]);
   });
+
+  it('si WhatsApp no la pudo bajar, pide que la manden de nuevo y no hace el comando del pie', async () => {
+    expect(await t.say('gasté 8.900 - super', { photoFailed: true })).toBe(
+      '⚠️ No pude bajar la foto de WhatsApp. Mandala de nuevo.',
+    );
+    expect(await t.say('sí', { photoFailed: true })).toBe('⚠️ No pude bajar la foto de WhatsApp. Mandala de nuevo.');
+    expect(listMovimientos(t.ctx.db)).toHaveLength(1);
+    expect(await t.send('F1', { photoFailed: true, from: OTRO })).toEqual([]);
+  });
 });
 
 describe('código en los mensajes del bot', () => {

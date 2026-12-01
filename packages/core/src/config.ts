@@ -12,9 +12,10 @@ import { isValidPhone, normalizePhone } from './bot/phone.ts';
  * Si no existe, se crea con un token nuevo al azar.
  */
 
+/** Con o sin comillas: `"5491112345678"` o `5491112345678` (15 cifras entran justas en un número de JSON). */
 const phoneSchema = z
-  .string()
-  .transform(normalizePhone)
+  .union([z.string(), z.number().int().nonnegative()])
+  .transform((value) => normalizePhone(String(value)))
   .refine(isValidPhone, 'cada número va con código de país, por ejemplo 5491112345678');
 
 export const configSchema = z.object({
@@ -33,6 +34,12 @@ export const configSchema = z.object({
        * Se aceptan espacios, guiones y `+`. Vacía = no le responde a nadie.
        */
       allowedNumbers: z.array(phoneSchema).default([]),
+      /**
+       * Número del bot (el del chip). Opcional: si está, WhatsApp se vincula
+       * con un código en vez del QR (en el celular del núcleo no se puede
+       * escanear la propia pantalla).
+       */
+      pairingNumber: phoneSchema.optional(),
     })
     .prefault({}),
 });

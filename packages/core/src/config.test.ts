@@ -26,6 +26,12 @@ describe('lista blanca del bot', () => {
     expect(config.bot.allowedNumbers).toEqual(['5491100000001', '5491100000002']);
   });
 
+  it('también sin comillas (como número de JSON)', () => {
+    const { config } = load({ apiToken: TOKEN, bot: { allowedNumbers: [5491100000001], pairingNumber: 5491100000050 } });
+    expect(config.bot.allowedNumbers).toEqual(['5491100000001']);
+    expect(config.bot.pairingNumber).toBe('5491100000050');
+  });
+
   it('un config.json sin "bot" sigue andando: el bot no le responde a nadie', () => {
     expect(load({ apiToken: TOKEN }).config.bot.allowedNumbers).toEqual([]);
   });
@@ -40,6 +46,12 @@ describe('lista blanca del bot', () => {
     expect(created).toBe(true);
     expect(config.bot.allowedNumbers).toEqual([]);
     expect(JSON.parse(readFileSync(path, 'utf8')).bot).toEqual({ allowedNumbers: [] });
+  });
+
+  it('el número del bot para vincular con código es opcional, y se escribe como cualquier número', () => {
+    expect(load({ apiToken: TOKEN }).config.bot.pairingNumber).toBeUndefined();
+    expect(load({ apiToken: TOKEN, bot: { pairingNumber: '+54 9 11 0000-0050' } }).config.bot.pairingNumber).toBe('5491100000050');
+    expect(() => load({ apiToken: TOKEN, bot: { pairingNumber: '0050' } })).toThrow(/bot\.pairingNumber/);
   });
 
   it('config.example.json es válido y trae un número de ejemplo', () => {

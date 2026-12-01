@@ -1,7 +1,7 @@
 /**
- * Lo que entra y sale del bot, sin nada de WhatsApp. La fase 3b solo tiene
- * que traducir los mensajes de Baileys a `IncomingMessage` y mandar cada
- * `OutgoingMessage` (ver `BotTransport` en `transport.ts`).
+ * Lo que entra y sale del bot, sin nada de WhatsApp. El transporte
+ * (`whatsapp.ts`) traduce los mensajes de Baileys a `IncomingMessage` y manda
+ * cada `OutgoingMessage` (ver `BotTransport` en `transport.ts`).
  */
 
 export interface IncomingPhoto {
@@ -19,6 +19,8 @@ export interface IncomingMessage {
   /** Texto del mensaje, o el pie de la foto. Vacío si no hay (audio, sticker…). */
   text: string;
   photo?: IncomingPhoto;
+  /** true si vino una foto pero no se pudo bajar (el bot pide que la manden de nuevo). */
+  photoFailed?: boolean;
   /** El mensaje que se está respondiendo (citando), si hay uno. */
   quoted?: {
     text: string;

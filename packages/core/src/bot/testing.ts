@@ -8,6 +8,11 @@ import type { Bot, IncomingMessage, OutgoingMessage } from './types.ts';
 /** Números de mentira para los tests. Nunca usar números reales. */
 export const GER = '5491100000001';
 export const OTRO = '5491100000099';
+/** El número del bot (el del chip). */
+export const BOT = '5491100000050';
+/** LID: el identificador que WhatsApp a veces usa en vez del número. */
+export const GER_LID = '100000000000001';
+export const BOT_LID = '100000000000050';
 
 /** Jueves 19/11/2026 13:30 en Buenos Aires. */
 export const TEST_NOW = new Date('2026-11-19T16:30:00Z');

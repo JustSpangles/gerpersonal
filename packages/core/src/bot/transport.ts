@@ -1,7 +1,7 @@
 import type { Bot, IncomingMessage, OutgoingMessage } from './types.ts';
 
 /**
- * Lo que tiene que implementar la conexión con WhatsApp (fase 3b, Baileys).
+ * Lo que implementa la conexión con WhatsApp (`whatsapp.ts`, con Baileys).
  *
  * El transporte se ocupa de todo lo de WhatsApp: vincular por QR, guardar la
  * sesión en `data/`, ignorar los mensajes propios y de grupos, bajar las
