@@ -1,0 +1,32 @@
+.tooltip {
+  min-width: 170px;
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-raised);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.tooltipTitle {
+  margin-bottom: 2px;
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-bold);
+}
+
+.tooltipRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.tooltipLine {
+  color: var(--color-text-muted);
+}
+
+.key {
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+}

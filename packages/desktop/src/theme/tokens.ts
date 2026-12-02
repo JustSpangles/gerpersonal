@@ -28,11 +28,15 @@ export const tokens = {
   /**
    * Gráficos. Colores de series validados para daltonismo (sobre `surface`):
    * ingresos y gastos van juntos en un gráfico; el saldo, siempre solo.
+   * Gimnasio: la fuerza (peso máximo de un ejercicio) y el peso corporal van
+   * en gráficos separados, pero en la misma pantalla: se validaron como par.
    */
   chart: {
     income: '#2a78d6',
     expense: '#eb6834',
     balance: '#008300',
+    strength: '#6250d6',
+    bodyweight: '#eb6834',
     grid: '#ebe5d8',
     axis: '#d8cfbd',
     label: '#6d6657',

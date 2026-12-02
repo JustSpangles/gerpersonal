@@ -110,7 +110,8 @@ interface FieldInputProps {
 }
 
 function FieldInput({ field, value, error, suggestions, onChange }: FieldInputProps) {
-  const label = fieldLabel(field) + (isNullable(field) ? ' (opcional)' : '');
+  const unit = 'unit' in field && field.unit ? ` (${field.unit})` : '';
+  const label = fieldLabel(field) + unit + (isNullable(field) ? ' (opcional)' : '');
   const common = { label, value, onChange, error, hint: field.hint };
 
   switch (field.type) {
@@ -148,6 +149,9 @@ function FieldInput({ field, value, error, suggestions, onChange }: FieldInputPr
     case 'number':
     case 'int':
       return <TextField {...common} inputMode={field.type === 'int' ? 'numeric' : 'decimal'} autoComplete="off" />;
+    case 'list':
+      // Se escribe igual que en el bot: 3x10 o 10/8/6.
+      return <TextField {...common} autoComplete="off" />;
     case 'text':
       return <TextField {...common} suggestions={suggestions} autoComplete="off" />;
   }

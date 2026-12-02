@@ -3,8 +3,10 @@ import type { AreaRegistry, AreaResponse, AreasResponse, HealthResponse } from '
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import type { Db } from '../db/database.ts';
 import { NotFoundError, ValidationError } from '../records/errors.ts';
+import type { RecordsRegistry } from '../records/areaRecords.ts';
 import type { MediaStore } from '../records/media.ts';
 import type { AreaRoutes } from './areaRoutes.ts';
+import { photoRoutes } from './photoRoutes.ts';
 
 /**
  * API HTTP del núcleo. Es una capa fina: valida, llama al servicio del área
@@ -18,6 +20,8 @@ export interface ServerDeps {
   version: string;
   /** Fotos y archivos de los registros (`data/media/`). */
   media: MediaStore;
+  /** Registros de cada área por código (para las fotos de cualquier registro). */
+  records: RecordsRegistry;
   /** Rutas propias de cada área (`loadAreaRoutes()`), montadas en `/areas/<id>/`. */
   areaRoutes?: ReadonlyMap<string, AreaRoutes>;
   logger?: FastifyServerOptions['logger'];
@@ -77,6 +81,9 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     if (!area) return reply.code(404).send({ error: `No existe el área "${request.params.id}"` });
     return { area } satisfies AreaResponse;
   });
+
+  // Fotos de cualquier registro: /registros/:code/fotos y /fotos/:id.
+  void app.register(photoRoutes, { ctx: { db: deps.db, records: deps.records, media: deps.media } });
 
   for (const [areaId, routes] of deps.areaRoutes ?? []) {
     const area = deps.areas.get(areaId);

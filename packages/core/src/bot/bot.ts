@@ -3,10 +3,12 @@ import {
   createCommandMatcher,
   createKeywordIndex,
   fieldLabel,
+  isRequired,
   normalizeText,
   parseCommandArgs,
   parseFieldValue,
   splitFields,
+  writtenFields,
   type AreaRegistry,
   type CommandMatch,
   type FieldDefinition,
@@ -101,18 +103,32 @@ export function createBot(deps: BotDeps): Bot {
 
   // --- Comandos de las áreas ---------------------------------------------------
 
-  function runCommand(match: CommandMatch): { reply: string; created?: FoundRecord } {
+  /**
+   * @param withPhoto viene como pie de una foto: así un comando sin campos
+   * obligatorios (`progreso`) se crea aunque no tenga nada más escrito.
+   */
+  function runCommand(match: CommandMatch, withPhoto = false): { reply: string; created?: FoundRecord } {
     const format = commandHelp(match.area, match.command, match.keyword);
-    if (match.args === '') return { reply: format };
+    if (match.args === '' && !withPhoto) return { reply: format };
+    if (match.command.requiresPhoto && !withPhoto) return { reply: `${msg.needsPhoto(match.keyword)}\n\n${format}` };
+
+    // Los errores, la pista del comando (si tiene) y el formato entero.
+    const problem = (errors: Record<string, string>) =>
+      [
+        msg.invalidFields(errors, match.command.fields),
+        ...(match.command.errorHint ? [msg.hint(match.command.errorHint)] : []),
+        '',
+        format,
+      ].join('\n');
 
     const at = now();
     const parsed = parseCommandArgs(match.command, match.args, at);
-    if (!parsed.ok) return { reply: `${msg.invalidFields(parsed.errors, match.command.fields)}\n\n${format}` };
+    if (!parsed.ok) return { reply: problem(parsed.errors) };
     try {
       const created = createRecord(ctx, match.area.id, match.command.id, parsed.values, at);
       return { reply: msg.saved(created), created };
     } catch (error) {
-      if (error instanceof ValidationError) return { reply: `${msg.invalidFields(error.fields, match.command.fields)}\n\n${format}` };
+      if (error instanceof ValidationError) return { reply: problem(error.fields) };
       throw error;
     }
   }
@@ -217,9 +233,10 @@ export function createBot(deps: BotDeps): Bot {
     const code = normalizeCode(caption);
     if (code) return attach(code, photo);
 
+    // Un comando que pide campos, solo (`gasté`), no alcanza para crear nada.
     const command = matchCommand(caption);
-    if (command && command.args !== '') {
-      const result = runCommand(command);
+    if (command && (command.args !== '' || !writtenFields(command.command).some(isRequired))) {
+      const result = runCommand(command, true);
       if (!result.created) return `${result.reply}\n\n${msg.photoAfterError}`;
       return `${result.reply}\n${attach(result.created.record.code, photo)}`;
     }

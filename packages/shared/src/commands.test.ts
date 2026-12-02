@@ -193,4 +193,47 @@ describe('mensaje de formato', () => {
       ].join('\n'),
     );
   });
+
+  it('listas, unidades y comandos que van como pie de una foto', () => {
+    const gym = buildRegistry({
+      'areas/gym/definition.ts': {
+        default: defineArea({
+          id: 'gym',
+          name: 'Gym',
+          prefix: 'Y',
+          emoji: '🏋️',
+          order: 1,
+          description: 'Prueba',
+          commands: [
+            {
+              id: 'serie',
+              description: 'Anotar una serie',
+              keywords: ['serie'],
+              fields: [
+                { key: 'reps', type: 'list', integer: true, required: true },
+                { key: 'kilos', type: 'number', unit: 'kg' },
+              ],
+              example: 'serie 3x10 - 60',
+            },
+            {
+              id: 'foto',
+              description: 'Guardar una foto',
+              keywords: ['fotito'],
+              fields: [{ key: 'nota', type: 'text' }],
+              requiresPhoto: true,
+              example: 'fotito de frente',
+            },
+          ],
+        }),
+      },
+    }).get('gym')!;
+    expect(commandHelp(gym, gym.commands[0]!)).toBe(
+      ['🏋️ *Anotar una serie*', 'serie reps - kilos', '• Reps: ej.: 3x10 o 10/8/6', '• Kilos: opcional. En kg', 'Ejemplo: serie 3x10 - 60'].join(
+        '\n',
+      ),
+    );
+    expect(commandHelp(gym, gym.commands[1]!)).toBe(
+      ['🏋️ *Guardar una foto*', 'fotito nota', '• Nota: opcional', '📷 Va como pie de una foto.', 'Ejemplo: fotito de frente'].join('\n'),
+    );
+  });
 });

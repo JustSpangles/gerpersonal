@@ -121,7 +121,9 @@ export const borrarHelp = (ex: Examples) =>
 
 // --- Registros -----------------------------------------------------------------
 
-export const saved = ({ area, record }: FoundRecord) => `✅ ${area.emoji} ${record.code} guardado: ${summary(record)}`;
+export const saved = ({ area, record }: FoundRecord) =>
+  `✅ ${area.emoji} ${record.code} guardado: ${summary(record)}${record.notice ? `
+${record.notice}` : ''}`;
 
 export function recordDetail({ area, record }: FoundRecord, photoCount: number): string {
   return [
@@ -202,6 +204,12 @@ export const photoWhere = (ex: Examples) =>
 export const photoNotSaved = (code: string) => `⚠️ No existe el registro ${code}, así que no guardé la foto.`;
 
 export const photoType = '⚠️ Solo guardo fotos (JPG, PNG o WebP).';
+
+/** Un comando que solo sirve como pie de una foto (`progreso`) llegó sin foto. */
+export const needsPhoto = (keyword: string) => `📷 *${keyword}* va como pie de una foto: mandá la foto con ese texto.`;
+
+/** Pista de un comando, debajo de sus errores. */
+export const hint = (text: string) => `💡 ${text}`;
 
 export const photoAfterError = '📷 La foto no la guardé: mandala de nuevo cuando esté bien el registro.';
 

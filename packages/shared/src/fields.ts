@@ -16,6 +16,58 @@ export type FieldValues = Record<string, FieldValue>;
 
 export const TEXT_MAX_LENGTH = 2000;
 
+/** Cuántos valores puede tener un campo `list` que no dice `maxItems`. */
+export const LIST_MAX_ITEMS = 100;
+
+/** Texto canónico de un campo `list`: números con punto decimal separados por `/`. */
+const CANONICAL_LIST = /^\d+(\.\d+)?(\/\d+(\.\d+)?)*$/;
+
+/** Los números de un campo `list` (`"62.5/65"` → `[62.5, 65]`). */
+export function parseNumberList(canonical: string): number[] {
+  return canonical.split('/').map(Number);
+}
+
+/** Número con coma decimal, como se escribe en Argentina: 62.5 → `62,5`. */
+const decimal = (value: number) => String(value).replace('.', ',');
+
+const unitOf = (field: FieldDefinition) => ('unit' in field ? field.unit : undefined);
+
+const withUnit = (field: FieldDefinition, text: string) => {
+  const unit = unitOf(field);
+  return unit === undefined ? text : `${text} ${unit}`;
+};
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Saca la unidad del final de lo escrito (`80,5 kg`, `60kg`). */
+function stripUnit(field: FieldDefinition, raw: string): string {
+  const unit = unitOf(field);
+  return unit === undefined ? raw : raw.replace(new RegExp(`\\s*${escapeRegExp(unit)}$`, 'i'), '');
+}
+
+type ListField = Extract<FieldDefinition, { type: 'list' }>;
+
+/** Qué tiene de malo el texto canónico de un campo `list`, o `null` si está bien. */
+function listProblem(field: ListField, value: string): string | null {
+  if (!CANONICAL_LIST.test(value)) return 'tiene que ser una lista de números separados por /';
+  const items = parseNumberList(value);
+  const maxItems = field.maxItems ?? LIST_MAX_ITEMS;
+  const { min, max } = field;
+  if (items.length > maxItems) return `no puede tener más de ${maxItems} valores`;
+  if (field.integer && items.some((item) => !Number.isInteger(item))) return 'cada valor tiene que ser un número entero';
+  if (min !== undefined && items.some((item) => item < min)) return `cada valor tiene que ser ${decimal(min)} o más`;
+  if (max !== undefined && items.some((item) => item > max)) return `cada valor tiene que ser ${decimal(max)} o menos`;
+  return null;
+}
+
+/** Lista comprimida si todos los valores son iguales: `10/10/10` → `3 × 10` (o `3x10` para editar). */
+function compactList(canonical: string, times: string): string {
+  const items = parseNumberList(canonical);
+  const first = items[0]!;
+  if (items.length > 1 && items.every((item) => item === first)) return `${items.length}${times}${decimal(first)}`;
+  return items.map(decimal).join('/');
+}
+
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export function fieldLabel(field: FieldDefinition): string {
@@ -74,6 +126,11 @@ export function fieldValueSchema(field: FieldDefinition): z.ZodType<string | num
       return z.string({ error: typeError('tiene que ser una fecha') }).refine(isValidISODate, 'tiene que ser una fecha AAAA-MM-DD');
     case 'time':
       return z.string({ error: typeError('tiene que ser una hora') }).refine(isValidTime, 'tiene que ser una hora HH:MM');
+    case 'list':
+      return z.string({ error: typeError('tiene que ser una lista de números') }).superRefine((value, ctx) => {
+        const problem = listProblem(field, value);
+        if (problem) ctx.addIssue({ code: 'custom', message: problem });
+      });
   }
 }
 
@@ -160,7 +217,8 @@ export function parseFieldValue(field: FieldDefinition, text: string, now: Date 
       return raw.length > TEXT_MAX_LENGTH ? fail(`no puede pasar de ${TEXT_MAX_LENGTH} caracteres`) : { ok: true, value: raw };
     case 'number':
     case 'int': {
-      const value = /^-?\d+([.,]\d+)?$/.test(raw) ? Number(raw.replace(',', '.')) : Number.NaN;
+      const number = stripUnit(field, raw);
+      const value = /^-?\d+([.,]\d+)?$/.test(number) ? Number(number.replace(',', '.')) : Number.NaN;
       if (Number.isNaN(value)) return fail('tiene que ser un número');
       return checkSchema(field, value);
     }
@@ -184,10 +242,26 @@ export function parseFieldValue(field: FieldDefinition, text: string, now: Date 
       const value = parseTimeInput(raw, now);
       return value ? { ok: true, value } : fail('no es una hora válida (ej.: 13:30)');
     }
+    case 'list': {
+      // `3x10` = 10/10/10; se pueden mezclar: `2x10/8` = 10/10/8.
+      const maxItems = field.maxItems ?? LIST_MAX_ITEMS;
+      const values: number[] = [];
+      for (const part of stripUnit(field, raw).split('/')) {
+        const match = /^(?:(\d+)\s*[x×]\s*)?(\d+(?:[.,]\d+)?)$/i.exec(part.trim());
+        if (!match) return fail('tiene que ser una lista de números (ej.: 3x10 o 10/8/6)');
+        const times = match[1] === undefined ? 1 : Number(match[1]);
+        if (times < 1) return fail('la cantidad antes de la x tiene que ser 1 o más');
+        // Se chequea antes de armar la lista: `1000000x10` no arma un millón de valores.
+        if (values.length + times > maxItems) return fail(`no puede tener más de ${maxItems} valores`);
+        const value = Number(match[2]!.replace(',', '.'));
+        for (let i = 0; i < times; i++) values.push(value);
+      }
+      return checkSchema(field, values.join('/'));
+    }
   }
 }
 
-function checkSchema(field: FieldDefinition, value: number): ParseResult {
+function checkSchema(field: FieldDefinition, value: string | number): ParseResult {
   const result = fieldValueSchema(field).safeParse(value);
   return result.success ? { ok: true, value } : { ok: false, error: result.error.issues[0]?.message ?? 'valor inválido' };
 }
@@ -203,7 +277,10 @@ export function formatFieldValue(field: FieldDefinition, value: unknown): string
     case 'date':
       return typeof value === 'string' && isValidISODate(value) ? formatDate(value) : String(value);
     case 'number':
-      return String(value).replace('.', ',');
+    case 'int':
+      return withUnit(field, String(value).replace('.', ','));
+    case 'list':
+      return typeof value === 'string' && CANONICAL_LIST.test(value) ? withUnit(field, compactList(value, ' × ')) : String(value);
     case 'enum':
       return optionLabel(field, String(value));
     default:
@@ -219,6 +296,8 @@ export function toInputText(field: FieldDefinition, value: unknown): string {
       return typeof value === 'number' ? formatMoneyInput(value) : String(value);
     case 'number':
       return String(value).replace('.', ',');
+    case 'list':
+      return typeof value === 'string' && CANONICAL_LIST.test(value) ? compactList(value, 'x') : String(value);
     default:
       return String(value);
   }

@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openDatabase } from '../db/database.ts';
 import { createTestMedia } from '../db/testing.ts';
+import { buildRecordsRegistry, loadAreaRecords } from '../records/areaRecords.ts';
 import { buildServer } from './server.ts';
 
 const TOKEN = 'token-de-prueba-1234567890';
@@ -10,7 +11,9 @@ const auth = { authorization: `Bearer ${TOKEN}` };
 let app: FastifyInstance;
 
 beforeAll(async () => {
-  app = buildServer({ db: openDatabase(':memory:'), areas: await loadAreaRegistry(), apiToken: TOKEN, version: '9.9.9', media: createTestMedia() });
+  const areas = await loadAreaRegistry();
+  const records = buildRecordsRegistry(areas, await loadAreaRecords());
+  app = buildServer({ db: openDatabase(':memory:'), areas, records, apiToken: TOKEN, version: '9.9.9', media: createTestMedia() });
   await app.ready();
 });
 

@@ -1,6 +1,7 @@
 import { relative } from 'node:path';
 import { afterAll, expect, it } from 'vitest';
 import { listMovimientos } from '../areas/finanzas/service.ts';
+import { listEjercicios, listPesos, listProgreso } from '../areas/gimnasio/service.ts';
 import { listAttachments } from '../records/service.ts';
 import { createTestBot, JPG, OTRO, plain, TEST_NOW } from './testing.ts';
 import type { IncomingMessage, OutgoingMessage } from './types.ts';
@@ -92,6 +93,17 @@ it('conversación de ejemplo (ver conversacion-ejemplo.md)', async () => {
   await send('gasté 300 - café');
   await send('ver F2');
 
+  section('Gimnasio');
+  await send('hice');
+  await send('hice press banca - 3x10 - 60');
+  await send('hice press banca - 10/8/6 - 60/62,5/65');
+  await send('hice dominadas - 3x8');
+  await send('hice sentadilla - 3 - 10 - 80');
+  await send('peso 80,5');
+  await send('progreso perfil');
+  await send('progreso perfil', { photo: JPG });
+  await send('ver G2');
+
   section('Otras cosas');
   await send('hola!');
   await send('');
@@ -100,6 +112,9 @@ it('conversación de ejemplo (ver conversacion-ejemplo.md)', async () => {
   // Lo que quedó guardado, por si el texto engaña.
   expect(listMovimientos(t.ctx.db).map((m) => m.code).sort()).toEqual(['F1', 'F3', 'F4', 'F5']);
   expect(['F1', 'F3', 'F4'].map((code) => listAttachments(t.ctx.db, code).length)).toEqual([1, 1, 1]);
+  expect(listEjercicios(t.ctx.db).map((e) => e.code)).toEqual(['G3', 'G2', 'G1']);
+  expect(listPesos(t.ctx.db).map((p) => p.code)).toEqual(['G4']);
+  expect(listProgreso(t.ctx.db).map((p) => [p.code, p.fotos.length])).toEqual([['G5', 1]]);
   expect(t.errors).toEqual([]);
 
   await expect(`${lines.join('\n')}\n`).toMatchFileSnapshot('./conversacion-ejemplo.md');

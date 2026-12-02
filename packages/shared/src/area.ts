@@ -24,6 +24,8 @@ const fieldBase = {
 const numberLimits = {
   min: z.number().optional(),
   max: z.number().optional(),
+  /** Unidad (`kg`): se muestra después del valor y se acepta al final de lo escrito. */
+  unit: z.string().min(1).optional(),
 };
 
 /** Tipos de campo disponibles. Se amplía cuando un área lo necesite. */
@@ -31,6 +33,21 @@ export const fieldSchema = z.discriminatedUnion('type', [
   z.object({ ...fieldBase, type: z.literal('text'), default: z.string().optional() }),
   z.object({ ...fieldBase, ...numberLimits, type: z.literal('number'), default: z.number().optional() }),
   z.object({ ...fieldBase, ...numberLimits, type: z.literal('int'), default: z.number().int().optional() }),
+  /**
+   * Lista de números (`10/8/6`); al escribir, `3x10` = tres veces 10. Viaja
+   * y se valida como texto canónico (`"10/8/6"`, con punto decimal).
+   * `min` y `max` son de cada valor.
+   */
+  z.object({
+    ...fieldBase,
+    ...numberLimits,
+    type: z.literal('list'),
+    /** Solo números enteros. */
+    integer: z.boolean().optional(),
+    /** Cuántos valores puede tener como máximo. Si falta, 100. */
+    maxItems: z.number().int().min(1).optional(),
+    default: z.undefined().optional(),
+  }),
   /** Monto en pesos, mayor a 0. Se guarda en centavos (entero). */
   z.object({ ...fieldBase, type: z.literal('money'), default: z.number().int().optional() }),
   z
@@ -67,6 +84,13 @@ export const commandSchema = z.object({
    * comparten campos y solo cambian `{ tipo: 'egreso' }` / `{ tipo: 'ingreso' }`.
    */
   fixed: z.record(z.string(), z.union([z.string(), z.number()])).default({}),
+  /**
+   * El comando solo sirve como pie de una foto (p. ej. `progreso`): sin foto,
+   * el bot no crea nada y pide que la manden.
+   */
+  requiresPhoto: z.boolean().optional(),
+  /** Una pista que el bot suma debajo de los errores de este comando (p. ej. el error más común). */
+  errorHint: z.string().min(1).optional(),
   example: z.string().min(1),
 });
 

@@ -18,6 +18,11 @@ En WhatsApp, `*así*` se ve en **negrita** y `_así_` en _cursiva_.
 • *gasté* (gasto, pagué): anotar un gasto
 • *cobré* (ingreso): anotar un ingreso
 
+🏋️ *Gimnasio*
+• *hice* (ejercicio): anotar un ejercicio
+• *peso* (me pesé): anotar tu peso
+• *progreso*: guardar una foto de progreso
+
 🔧 *Con cualquier registro*
 • *ver* F14: muestra el registro y sus fotos
 • *editar* F14 monto - 1.500: corrige un campo
@@ -25,7 +30,7 @@ En WhatsApp, `*así*` se ve en **negrita** y `_así_` en _cursiva_.
 • 📷 Una foto con el código de pie (F14), o respondiendo a uno de mis mensajes, queda guardada en ese registro
 
 Mandame solo la palabra clave (ej.: *gasté*) y te explico el formato.
-_Más adelante: Salud, Gimnasio, Trabajo (gasista), Alimentación, Calendario y Sobre mí._
+_Más adelante: Salud, Trabajo (gasista), Alimentación, Calendario y Sobre mí._
 ```
 
 ## Anotar gastos e ingresos
@@ -207,6 +212,97 @@ Respondé *sí* para borrarlo. Cualquier otra cosa lo cancela.
 
 ```
 ⚠️ No existe el registro F2.
+```
+
+## Gimnasio
+
+**Ger:** `hice`
+
+```
+🏋️ *Anotar un ejercicio*
+hice ejercicio - series - peso - fecha - nota
+• Ejercicio: ej.: press banca, sentadilla
+• Series: 3x10 (3 series de 10) o 10/8/6 (una por serie)
+• Peso: opcional. En kg: uno para todas (60) o uno por serie (50/55/60). Sin peso: con el cuerpo
+• Fecha: opcional (si no va: hoy). Ej.: ayer o 16/11
+• Nota: opcional
+Ejemplo: hice press banca - 10/8/6 - 50/55/60
+_También sirve: ejercicio_
+```
+
+**Ger:** `hice press banca - 3x10 - 60`
+
+```
+✅ 🏋️ G1 guardado: press banca · 3 × 10 · 60 kg · 19/11
+```
+
+**Ger:** `hice press banca - 10/8/6 - 60/62,5/65`
+
+```
+✅ 🏋️ G2 guardado: press banca · 10/8/6 · 60/62,5/65 kg · 19/11
+🏆 ¡Récord en press banca! 65 kg × 6 (antes: 60 kg × 10)
+```
+
+**Ger:** `hice dominadas - 3x8`
+
+```
+✅ 🏋️ G3 guardado: dominadas · 3 × 8 · 19/11
+```
+
+**Ger:** `hice sentadilla - 3 - 10 - 80`
+
+```
+⚠️ Fecha: no es una fecha válida (ej.: 16/11, ayer o 2026-11-16)
+💡 Si las series son iguales, van juntas: 3x10 (no 3 - 10).
+
+🏋️ *Anotar un ejercicio*
+hice ejercicio - series - peso - fecha - nota
+• Ejercicio: ej.: press banca, sentadilla
+• Series: 3x10 (3 series de 10) o 10/8/6 (una por serie)
+• Peso: opcional. En kg: uno para todas (60) o uno por serie (50/55/60). Sin peso: con el cuerpo
+• Fecha: opcional (si no va: hoy). Ej.: ayer o 16/11
+• Nota: opcional
+Ejemplo: hice press banca - 10/8/6 - 50/55/60
+_También sirve: ejercicio_
+```
+
+**Ger:** `peso 80,5`
+
+```
+✅ 🏋️ G4 guardado: 80,5 kg · 19/11
+```
+
+**Ger:** `progreso perfil`
+
+```
+📷 *progreso* va como pie de una foto: mandá la foto con ese texto.
+
+🏋️ *Guardar una foto de progreso*
+progreso pose - fecha - nota
+• Pose: opcional (si no va: frente). Frente, perfil o espalda
+• Fecha: opcional (si no va: hoy). Ej.: ayer o 16/11
+• Nota: opcional
+📷 Va como pie de una foto.
+Ejemplo: progreso perfil
+```
+
+**Ger:** 📷 _foto_ con el pie `progreso perfil`
+
+```
+✅ 🏋️ G5 guardado: Perfil · 19/11
+📎 Foto guardada en G5.
+```
+
+**Ger:** `ver G2`
+
+```
+🏋️ *G2* · Gimnasio
+Ejercicio: press banca
+Series: 10/8/6
+Peso: 60/62,5/65 kg
+Fecha: 19/11
+Nota: —
+_Para corregir: editar G2 campo - valor_
 ```
 
 ## Otras cosas

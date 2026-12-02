@@ -160,11 +160,16 @@ function typeHint(field: FieldDefinition): string | undefined {
     case 'enum':
       return listOptions(field.options.map((option) => optionLabel(field, option).toLowerCase()));
     case 'number':
-    case 'int':
-      if (field.min !== undefined && field.max !== undefined) return `Del ${field.min} al ${field.max}`;
-      if (field.min !== undefined) return `${field.min} o más`;
-      if (field.max !== undefined) return `${field.max} o menos`;
-      return undefined;
+    case 'int': {
+      let limits: string | undefined;
+      if (field.min !== undefined && field.max !== undefined) limits = `Del ${field.min} al ${field.max}`;
+      else if (field.min !== undefined) limits = `${field.min} o más`;
+      else if (field.max !== undefined) limits = `${field.max} o menos`;
+      if (field.unit === undefined) return limits;
+      return limits ? `${limits} ${field.unit}` : `En ${field.unit}`;
+    }
+    case 'list':
+      return 'Ej.: 3x10 o 10/8/6';
     case 'text':
       return undefined;
   }
@@ -194,6 +199,7 @@ export function commandHelp(area: AreaDefinition, command: CommandDefinition, ke
     `${area.emoji} *${command.description}*`,
     [keyword, fields.map((field) => fieldLabel(field).toLowerCase()).join(' - ')].filter(Boolean).join(' '),
     ...fields.map(fieldHelp),
+    ...(command.requiresPhoto ? ['📷 Va como pie de una foto.'] : []),
     `Ejemplo: ${command.example}`,
     ...(others.length > 0 ? [`_También sirve: ${others.join(', ')}_`] : []),
   ].join('\n');

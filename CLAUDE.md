@@ -119,7 +119,7 @@ defineCommand({
 | Área | Prefijo | Ícono en menú | Contenido |
 |---|---|---|---|
 | Finanzas | `F` | Billetera | Ingresos y egresos: monto, tipo, categoría, fecha y nota. Gráficos: saldo mensual, torta por categoría, evolución. |
-| Gimnasio | `G` | Barra con discos | Ejercicios (series × repeticiones × peso), peso corporal, medidas y fotos de progreso. Gráficos por ejercicio, récords y comparador de fotos. |
+| Gimnasio | `G` | Barra con discos | Ejercicios (series × repeticiones × peso), peso corporal y fotos de progreso (medidas: afuera por ahora, a pedido de Ger). Gráficos por ejercicio, récords y comparador de fotos. |
 | Alimentación | `C` | Plato de comida | Comida, cantidad, hora y características (etiquetas; nutrientes a futuro). Registro diario y resumen semanal. |
 | Salud | `S` | Cuerpo humano (rectángulo grande) | Zona del cuerpo, síntoma, intensidad 1–10, estado (activo/consultar/resuelto), notas y fotos. Historial por zona. Marcar "para el médico" y generar un resumen. |
 | Calendario | `E` | Calendario | Eventos y responsabilidades con fecha y hora. Avisos previos. |
@@ -200,7 +200,7 @@ attachments(id, record_code, file_path, mime, created_at)
 - [x] Fase 3a — lógica del bot sin conexión (19/11/2026): parser genérico, `ayuda`/`ver`/`editar`/`borrar`, `gasté`/`cobré`, fotos por código y por cita, lista blanca. 209 tests en verde. Conversación de ejemplo con las respuestas reales en `packages/core/src/bot/conversacion-ejemplo.md`.
 - [x] Fase 3b — conexión con WhatsApp (01/12/2026): transporte con Baileys, vinculación por QR o código, reconexión y sesión cerrada, LID. 250 tests en verde. Probado de verdad por WhatsApp con el número del bot: `ayuda`, `gasté`, foto citando, foto con código, `ver` (con las fotos), `editar` y `borrar` + `sí`; un número fuera de la lista no recibe respuesta; desvincular desde el celular borra la sesión.
 - [ ] Fase 4
-- [ ] Fase 5
+- [ ] Fase 5 — **Gimnasio hecho** (01/12/2026): ejercicios con series (`3x10`, `10/8/6`), peso corporal y fotos de progreso; récords, evolución y comparador; fotos en la PC para todas las áreas. 351 tests en verde. Revisión de toda la rama: 1 bug importante y 8 detalles, todos arreglados. Probado en el navegador contra un núcleo de prueba (puerto 3299, `GER_CONFIG` temporal): alta con récord, edición, borrado, fotos (subir, ver, borrar), comparador y Finanzas con foto. Falta **Sobre mí**.
 - [ ] Fase 6
 - [ ] Fase 7
 
@@ -299,3 +299,33 @@ attachments(id, record_code, file_path, mime, created_at)
 - **Tests sin WhatsApp**: `whatsappMessage.test.ts` (mensajes de Baileys de mentira: LID, grupos, propios, fotos, citas…) y `whatsapp.test.ts` (socket de mentira: mensajes, repetidos, QR y código, reconexión, sesión cerrada, claves de a tandas). Números de mentira en `bot/testing.ts` (`GER`, `OTRO`, `BOT`, `GER_LID`, `BOT_LID`).
 - **Para la fase 7**: excluir `data/whatsapp/` del respaldo diario. Es secreta, y restaurarla en un núcleo nuevo con el viejo encendido haría pelear las dos sesiones.
 - **Pendiente**: con `npm run dev:core` (`--watch`), el núcleo se reinició solo una vez durante la prueba real sin que cambiara ningún archivo, y no se encontró la causa (no es `sharp`). Con `npm run core` no hay recarga automática.
+
+### Fase 5: Gimnasio
+Diseño en `docs/superpowers/specs/2026-11-25-gimnasio-design.md` y plan en `docs/superpowers/plans/2026-12-01-gimnasio.md`.
+- **Registros**: tres con prefijo `G` y un solo contador: ejercicio (`gimnasio_ejercicios` + una fila por serie en `gimnasio_series`), peso corporal (`gimnasio_pesos`) y foto de progreso (`gimnasio_progreso`; la foto va en `attachments`). Migración `003_gimnasio.sql`. Medidas: afuera por ahora.
+- **Bot**:
+  - `hice`/`ejercicio`: `hice press banca - 3x10 - 60` o `- 10/8/6 - 50/55/60`. Formato: ejercicio - series - peso - fecha - nota (la fecha antes que la nota, al revés que en Finanzas). El peso va para todas las series o uno por serie; sin peso, con el cuerpo.
+  - `peso`/`me pesé`: `peso 80,5`.
+  - `progreso`: solo como pie de una foto (`progreso perfil`); sin foto no crea nada y lo explica.
+  - La forma vieja `3 - 10 - 60` da error de fecha y no guarda nada; debajo del error va la pista `💡 Si las series son iguales, van juntas: 3x10 (no 3 - 10).` Y `peso muerto - …` sin `hice` cae en `peso`, con la pista `💡 ¿Era un ejercicio? Empezá con *hice*…`. Las pistas salen de `errorHint` en la definición del comando (genérico: cualquier comando puede tener una).
+- **Récords**: gana más peso; si empatan, más repeticiones; si siguen, la primera vez. Sin peso, más repeticiones. Al crear un ejercicio que supera el récord anterior (no al igualarlo, no la primera vez), el bot y la PC lo avisan (`🏆 ¡Récord en press banca! 60 kg × 6 (antes: 57,5 kg × 8)`, `textoNuevoRecord` en shared). Los nombres se unifican como las categorías.
+- **Campos nuevos (shared)**: tipo `list` (números separados por `/`; al escribir, `3x10` = 10/10/10 y se mezcla `2x10/8`; viaja y se valida como texto canónico `"10/8/6"` con punto decimal; se muestra `3 × 10`). `unit` en `number`, `int` y `list` (`kg`: se muestra y se acepta al final de lo escrito). `requiresPhoto` en un comando.
+- **Bot, genérico**: `RecordView.notice` se suma debajo de `✅ … guardado`. Una foto cuyo pie es un comando sin campos obligatorios (`progreso` solo) crea el registro.
+- **Fotos en la PC, para todas las áreas** (`api/photoRoutes.ts`, con token):
+  - `GET /registros/:code/fotos`.
+  - `POST /registros/:code/fotos`: la foto tal cual en el cuerpo, con su `Content-Type`, sin `multipart` ni dependencias; hasta 15 MB (413 "La foto pasa de 15 MB").
+  - `GET /fotos/:id`: con `ETag` = ruta del archivo y `no-cache`, porque SQLite puede reusar el id de la última foto borrada.
+  - `DELETE /fotos/:id`.
+  - Los tipos y el límite (`PHOTO_EXTENSIONS`, `MAX_PHOTO_BYTES`) están en shared: los usan el núcleo y la PC, que chequea el archivo antes de mandarlo (`photoProblem`, `desktop/src/core/photos.ts`). Así "+ Foto de progreso" no crea el registro si la foto no sirve (un HEIC del iPhone, un GIF).
+  - El servidor ahora recibe `records`. `getAttachment`, `deleteAttachment` y `toFoto` (sin la ruta) están en `records/service.ts`.
+- **PC**:
+  - El cliente suma `getBlob` y `upload` (60 s).
+  - Componentes base nuevos: `Photo` (pide la foto con el token y la muestra con una URL `blob:`; el token nunca va en la URL; recién la pide cuando está por verse, así una galería larga no baja todas), `RecordPhotos` (miniaturas, ver en grande, subir varias, borrar con confirmación; está en el editar de Finanzas y de Gimnasio) y `ConfirmDelete` (también lo usa Finanzas).
+  - `Dialog` suma `size="lg"`, y Esc en un diálogo de adentro ya no cierra el de afuera.
+  - `RecordForm` dibuja `list` y muestra la unidad (`Peso (kg)`).
+- **Pantalla de Gimnasio** (`#/area/gimnasio?vista=ejercicios|peso|fotos&mes=&ejercicio=`):
+  - Ejercicios: récords, evolución del ejercicio elegido (peso máximo por día, o repeticiones si es sin peso) e historial del mes agrupado por día. Si el elegido ya no existe (borrado, renombrado), el gráfico vuelve al del récord más reciente (`seleccion.ts`). Al editar un ejercicio a otro mes, salta a ese mes.
+  - Peso: último, cambio desde el primero (de `GET /resumen-peso`: el primero y el último de todos, aunque la lista tenga límite), gráfico e historial.
+  - Fotos: comparador por pose (de entrada, la primera y la última) y galería; "+ Foto de progreso" crea el registro y sube la foto.
+  - Ejes Y con marcas redondas (`axis.ts`). Colores: `tokens.chart.strength` `#6250d6` y `bodyweight` `#eb6834`, validados como par.
+- **Tests**: `createTestApp()` (`core/src/api/testing.ts`) arma la API entera con base en memoria, para tests de rutas.

@@ -85,19 +85,10 @@
   font-size: var(--font-size-sm);
 }
 
-.errorActions,
-.dialogButtons {
+.errorActions {
   display: flex;
   justify-content: center;
   gap: var(--space-sm);
-}
-
-.dialogButtons {
-  justify-content: flex-end;
-}
-
-.errorText {
-  color: var(--color-danger);
 }
 
 @media (max-width: 1100px) {

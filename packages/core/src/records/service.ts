@@ -1,4 +1,4 @@
-import { formatCode, parseCode, type AreaDefinition, type FieldValues } from '@ger/shared';
+import { formatCode, parseCode, type AreaDefinition, type FieldValues, type Foto } from '@ger/shared';
 import { transaction, type Db } from '../db/database.ts';
 import type { RecordsRegistry, RecordView } from './areaRecords.ts';
 import { NotFoundError, ValidationError } from './errors.ts';
@@ -138,6 +138,41 @@ const toAttachment = (row: AttachmentRow): Attachment => ({
   createdAt: row.created_at,
 });
 
+/** Lo que se quiso guardar como foto no es una foto que se pueda guardar. */
+export const notAPhoto = () => new ValidationError({ foto: 'tiene que ser una foto JPG, PNG o WebP' });
+
+/** Una foto para la PC: sin la ruta del archivo (se pide con su id). */
+export const toFoto = (attachment: Attachment): Foto => ({
+  id: attachment.id,
+  recordCode: attachment.recordCode,
+  mime: attachment.mime,
+  createdAt: attachment.createdAt,
+});
+
+/** Una foto por su id. */
+export function getAttachment(db: Db, id: number): Attachment {
+  const row = db
+    .prepare('SELECT id, record_code, file_path, mime, created_at FROM attachments WHERE id = ?')
+    .get(id) as AttachmentRow | undefined;
+  if (!row) throw new NotFoundError(`No existe la foto ${id}`);
+  return toAttachment(row);
+}
+
+/**
+ * Borra una foto (el registro queda) y la devuelve. El archivo se borra
+ * después de la fila: si no se puede, a lo sumo sobra en `data/media/`.
+ */
+export function deleteAttachment(db: Db, media: MediaStore, id: number): Attachment {
+  const attachment = getAttachment(db, id);
+  db.prepare('DELETE FROM attachments WHERE id = ?').run(id);
+  try {
+    media.remove(attachment.filePath);
+  } catch {
+    // Ver arriba.
+  }
+  return attachment;
+}
+
 /** Fotos de un registro, de la más vieja a la más nueva. */
 export function listAttachments(db: Db, code: string): Attachment[] {
   const normalized = normalizeCode(code);
@@ -150,7 +185,7 @@ export function listAttachments(db: Db, code: string): Attachment[] {
 
 /** Guarda una foto en `data/media/` y la liga al registro. */
 export function attachPhoto(ctx: RecordsContext, code: string, photo: Photo, now: Date = new Date()): Attachment {
-  if (!PHOTO_TYPES[photo.mime]) throw new ValidationError({ foto: 'tiene que ser una foto JPG, PNG o WebP' });
+  if (!PHOTO_TYPES[photo.mime]) throw notAPhoto();
   const { record } = getRecord(ctx, code);
 
   const file = ctx.media.save(record.code, photo.data, photo.mime, now);

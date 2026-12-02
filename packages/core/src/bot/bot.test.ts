@@ -80,7 +80,10 @@ describe('ayuda y mensajes que no entiende', () => {
     const reply = await t.say('Ayuda');
     expect(reply).toContain('💰 *Finanzas*\n• *gasté* (gasto, pagué): anotar un gasto\n• *cobré* (ingreso): anotar un ingreso');
     expect(reply).toContain('• *editar* F14 monto - 1.500: corrige un campo');
-    expect(reply).toContain('_Más adelante: Salud, Gimnasio, Trabajo (gasista), Alimentación, Calendario y Sobre mí._');
+    expect(reply).toContain(
+      '🏋️ *Gimnasio*\n• *hice* (ejercicio): anotar un ejercicio\n• *peso* (me pesé): anotar tu peso\n• *progreso*: guardar una foto de progreso',
+    );
+    expect(reply).toContain('_Más adelante: Salud, Trabajo (gasista), Alimentación, Calendario y Sobre mí._');
   });
 
   it('lo que no es un comando, y lo que no es texto ni foto', async () => {
@@ -278,6 +281,79 @@ describe('fotos', () => {
     expect(await t.say('sí', { photoFailed: true })).toBe('⚠️ No pude bajar la foto de WhatsApp. Mandala de nuevo.');
     expect(listMovimientos(t.ctx.db)).toHaveLength(1);
     expect(await t.send('F1', { photoFailed: true, from: OTRO })).toEqual([]);
+  });
+});
+
+describe('comandos de Gimnasio', () => {
+  it('ejercicio con una serie por número y un peso por serie', async () => {
+    expect(await t.say('hice press banca - 10/8/6 - 50/55/60')).toBe('✅ 🏋️ G1 guardado: press banca · 10/8/6 · 50/55/60 kg · 19/11');
+    expect(await t.say('Hice sentadilla - 4x8 - 100')).toBe('✅ 🏋️ G2 guardado: sentadilla · 4 × 8 · 100 kg · 19/11');
+    expect(await t.say('hice dominadas - 3x8')).toBe('✅ 🏋️ G3 guardado: dominadas · 3 × 8 · 19/11');
+  });
+
+  it('peso corporal', async () => {
+    expect(await t.say('peso 80,5')).toBe('✅ 🏋️ G1 guardado: 80,5 kg · 19/11');
+    expect(await t.say('me pese 80')).toBe('✅ 🏋️ G2 guardado: 80 kg · 19/11');
+  });
+
+  it('avisa el récord nuevo en la confirmación', async () => {
+    await t.say('hice press banca - 8 - 50');
+    expect(await t.say('hice Press Banca - 6 - 60')).toBe(
+      '✅ 🏋️ G2 guardado: press banca · 6 · 60 kg · 19/11\n🏆 ¡Récord en press banca! 60 kg × 6 (antes: 50 kg × 8)',
+    );
+  });
+
+  it('con 4 campos (3 - 10 - 60) marca el error y no guarda nada', async () => {
+    const reply = await t.say('hice press banca - 3 - 10 - 60');
+    expect(reply.startsWith('⚠️ Fecha: no es una fecha válida')).toBe(true);
+    expect(reply).toContain('hice ejercicio - series - peso - fecha - nota');
+    expect(reply.split('\n')[1]).toBe('💡 Si las series son iguales, van juntas: 3x10 (no 3 - 10).');
+    expect(await t.say('ver G1')).toBe('⚠️ No existe el registro G1.');
+  });
+
+  it('«peso muerto» sin «hice» se toma como peso corporal: el error lo aclara', async () => {
+    const lines = (await t.say('peso muerto - 5 - 140')).split('\n');
+    expect(lines[0]).toBe('⚠️ Peso: tiene que ser un número');
+    // La pista va después de los errores y antes del formato.
+    const hint = lines.indexOf('💡 ¿Era un ejercicio? Empezá con *hice*: hice peso muerto - 3x5 - 140');
+    expect(hint).toBeGreaterThan(0);
+    expect(lines[hint + 1]).toBe('');
+    expect(lines[hint + 2]).toBe('🏋️ *Anotar tu peso*');
+    expect(await t.say('ver G1')).toBe('⚠️ No existe el registro G1.');
+  });
+
+  it('sin errores no hay pista', async () => {
+    expect(await t.say('peso 80')).not.toContain('💡');
+  });
+
+  it('editar las series tiene que seguir encajando con el peso', async () => {
+    await t.say('hice press banca - 10/8/6 - 50/55/60');
+    expect(await t.say('editar G1 series - 4x10')).toBe(
+      '⚠️ Peso: tiene que ser uno para todas las series o uno por serie (4)\nFormato: editar G1 series - valor',
+    );
+    expect(await t.say('editar G1 series - 12/10/8')).toBe(
+      '✏️ 🏋️ G1 corregido · Series: 10/8/6 → 12/10/8\npress banca · 12/10/8 · 50/55/60 kg · 19/11',
+    );
+  });
+
+  it('progreso: con la palabra sola como pie de una foto, crea el registro y guarda la foto', async () => {
+    expect(await t.say('', photo('progreso'))).toBe('✅ 🏋️ G1 guardado: Frente · 19/11\n📎 Foto guardada en G1.');
+    expect(await t.say('', photo('progreso perfil'))).toBe('✅ 🏋️ G2 guardado: Perfil · 19/11\n📎 Foto guardada en G2.');
+    expect(listAttachments(t.ctx.db, 'G1')).toHaveLength(1);
+  });
+
+  it('progreso sin foto no crea nada y pide la foto', async () => {
+    const reply = await t.say('progreso perfil');
+    expect(reply.startsWith('📷 *progreso* va como pie de una foto: mandá la foto con ese texto.\n\n🏋️ *Guardar una foto de progreso*')).toBe(
+      true,
+    );
+    expect((await t.say('progreso')).split('\n')).toContain('📷 Va como pie de una foto.');
+    expect(await t.say('ver G1')).toBe('⚠️ No existe el registro G1.');
+  });
+
+  it('una foto con una palabra clave sola que pide campos sigue preguntando de qué registro es', async () => {
+    expect(await t.say('', photo('gasté'))).toContain('¿De qué registro es la foto?');
+    expect(listMovimientos(t.ctx.db)).toEqual([]);
   });
 });
 

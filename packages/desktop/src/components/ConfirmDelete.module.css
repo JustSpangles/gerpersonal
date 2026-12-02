@@ -1,0 +1,9 @@
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+}
+
+.error {
+  color: var(--color-danger);
+}

@@ -19,9 +19,11 @@ let media: MediaStore;
 beforeEach(async () => {
   db = createTestDb();
   media = createTestMedia();
+  const areas = await loadAreaRegistry();
   app = buildServer({
     db,
-    areas: await loadAreaRegistry(),
+    areas,
+    records: buildRecordsRegistry(areas, await loadAreaRecords()),
     areaRoutes: await loadAreaRoutes(),
     apiToken: TOKEN,
     version: '0.0.0',

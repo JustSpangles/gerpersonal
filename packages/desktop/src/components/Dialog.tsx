@@ -6,13 +6,15 @@ interface DialogProps {
   title: string;
   onClose(): void;
   children: ReactNode;
+  /** `lg` para fotos o contenido ancho. */
+  size?: 'md' | 'lg';
 }
 
 /**
  * Ventana modal. Usa `<dialog>` del navegador: atrapa el foco y se cierra
  * con Esc. También se cierra tocando afuera.
  */
-export function Dialog({ open, title, onClose, children }: DialogProps) {
+export function Dialog({ open, title, onClose, children, size = 'md' }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -25,10 +27,13 @@ export function Dialog({ open, title, onClose, children }: DialogProps) {
   return (
     <dialog
       ref={ref}
-      className={styles.dialog}
+      className={`${styles.dialog} ${size === 'lg' ? styles.lg : ''}`}
       aria-label={title}
       onCancel={(event) => {
         event.preventDefault();
+        // Con un diálogo adentro de otro (una foto en grande sobre el de editar),
+        // Esc cierra solo el de arriba: React haría subir el evento al de afuera.
+        event.stopPropagation();
         onClose();
       }}
       onClick={(event) => {

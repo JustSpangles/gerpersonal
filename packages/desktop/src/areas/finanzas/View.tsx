@@ -9,7 +9,7 @@ import {
   type TipoMovimiento,
 } from '@ger/shared/areas/finanzas/movimientos.ts';
 import { useEffect, useState } from 'react';
-import { Button, Card, Dialog, EmptyState, RecordForm, Segmented, Stat } from '../../components/index.ts';
+import { Button, Card, ConfirmDelete, Dialog, EmptyState, RecordForm, RecordPhotos, Segmented, Stat } from '../../components/index.ts';
 import { useCore } from '../../core/CoreProvider.tsx';
 import { useApiQuery } from '../../core/useApi.ts';
 import { areaRoute, navigate } from '../../router.ts';
@@ -269,41 +269,23 @@ export default function FinanzasView({ area, query }: AreaViewProps) {
             onCancel={() => setEditor(null)}
           />
         )}
+        {editor?.mode === 'update' && <RecordPhotos code={editor.movimiento.code} />}
       </Dialog>
 
       <Dialog open={aBorrar !== null} title={`¿Borrar ${aBorrar?.code ?? ''}?`} onClose={() => setABorrar(null)}>
-        {aBorrar && <ConfirmarBorrado movimiento={aBorrar} onConfirm={() => borrar(aBorrar)} onCancel={() => setABorrar(null)} />}
+        {aBorrar && (
+          <ConfirmDelete
+            description={
+              <>
+                {NOMBRE_TIPO[aBorrar.tipo]} de <strong>{describir(aBorrar)}</strong>.
+              </>
+            }
+            onConfirm={() => borrar(aBorrar)}
+            onCancel={() => setABorrar(null)}
+          />
+        )}
       </Dialog>
     </AreaLayout>
-  );
-}
-
-function ConfirmarBorrado({ movimiento, onConfirm, onCancel }: { movimiento: Movimiento; onConfirm(): Promise<void>; onCancel(): void }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <>
-      <p>
-        {NOMBRE_TIPO[movimiento.tipo]} de <strong>{describir(movimiento)}</strong>. No se puede deshacer y el código no se vuelve a usar.
-      </p>
-      {error && <p className={styles.errorText}>{error}</p>}
-      <div className={styles.dialogButtons}>
-        <Button onClick={onCancel}>Cancelar</Button>
-        <Button
-          variant="danger"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            onConfirm().catch((reason: unknown) => {
-              setError(reason instanceof Error ? reason.message : String(reason));
-              setBusy(false);
-            });
-          }}
-        >
-          Borrar
-        </Button>
-      </div>
-    </>
   );
 }
 

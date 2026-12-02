@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FieldDefinition } from './area.ts';
 import { CAMPOS_MOVIMIENTO } from './areas/finanzas/movimientos.ts';
-import { applyDefaults, formatFieldValue, parseFieldValue, toInputText, validateValues } from './fields.ts';
+import { applyDefaults, formatFieldValue, parseFieldValue, parseNumberList, toInputText, validateValues } from './fields.ts';
 
 const NOW = new Date('2026-11-16T15:00:00Z'); // 12:00 en Buenos Aires
 const campo = (key: string) => CAMPOS_MOVIMIENTO.find((f) => f.key === key)!;
@@ -112,5 +112,88 @@ describe('mostrar y editar', () => {
       const field = campo(key);
       expect(parseFieldValue(field, toInputText(field, value))).toEqual({ ok: true, value });
     }
+  });
+});
+
+describe('campo list (series y pesos)', () => {
+  const series: FieldDefinition = { key: 'series', type: 'list', integer: true, min: 1, max: 999, maxItems: 20, required: true };
+  const peso: FieldDefinition = { key: 'peso', type: 'list', unit: 'kg', min: 0.5, max: 1000, maxItems: 20 };
+
+  it('entiende NxV, listas con barra y un solo valor', () => {
+    expect(parseFieldValue(series, '3x10')).toEqual({ ok: true, value: '10/10/10' });
+    expect(parseFieldValue(series, '3 X 10')).toEqual({ ok: true, value: '10/10/10' });
+    expect(parseFieldValue(series, '3×10')).toEqual({ ok: true, value: '10/10/10' });
+    expect(parseFieldValue(series, '2x10/8')).toEqual({ ok: true, value: '10/10/8' });
+    expect(parseFieldValue(series, '10 / 8 / 6')).toEqual({ ok: true, value: '10/8/6' });
+    expect(parseFieldValue(series, '5')).toEqual({ ok: true, value: '5' });
+  });
+
+  it('errores en castellano', () => {
+    expect(parseFieldValue(series, '10/8,5')).toMatchObject({ ok: false, error: 'cada valor tiene que ser un número entero' });
+    expect(parseFieldValue(series, '0x10')).toMatchObject({ ok: false });
+    expect(parseFieldValue(series, '30x10')).toMatchObject({ ok: false, error: 'no puede tener más de 20 valores' });
+    expect(parseFieldValue(series, 'diez')).toMatchObject({
+      ok: false,
+      error: 'tiene que ser una lista de números (ej.: 3x10 o 10/8/6)',
+    });
+    expect(parseFieldValue(series, '')).toEqual({ ok: false, error: 'falta' });
+  });
+
+  it('no arma listas enormes', () => {
+    expect(parseFieldValue(series, '1000000000x10')).toMatchObject({ ok: false, error: 'no puede tener más de 20 valores' });
+  });
+
+  it('pesos con coma decimal y la unidad al final', () => {
+    expect(parseFieldValue(peso, '62,5')).toEqual({ ok: true, value: '62.5' });
+    expect(parseFieldValue(peso, '50/55/60 kg')).toEqual({ ok: true, value: '50/55/60' });
+    expect(parseFieldValue(peso, '60kg')).toEqual({ ok: true, value: '60' });
+    expect(parseFieldValue(peso, '60 KG')).toEqual({ ok: true, value: '60' });
+    expect(parseFieldValue(peso, '')).toEqual({ ok: true, value: null });
+  });
+
+  it('se muestra comprimido si todos son iguales, con la unidad', () => {
+    expect(formatFieldValue(series, '10/10/10')).toBe('3 × 10');
+    expect(formatFieldValue(series, '10/8/6')).toBe('10/8/6');
+    expect(formatFieldValue(series, '5')).toBe('5');
+    expect(formatFieldValue(peso, '62.5')).toBe('62,5 kg');
+    expect(formatFieldValue(peso, '50/55/60')).toBe('50/55/60 kg');
+  });
+
+  it('texto editable que vuelve a dar el mismo valor', () => {
+    expect(toInputText(series, '10/10/10')).toBe('3x10');
+    expect(toInputText(peso, '62.5/65')).toBe('62,5/65');
+    for (const value of ['10/10/10', '10/8/6', '5']) {
+      expect(parseFieldValue(series, toInputText(series, value))).toEqual({ ok: true, value });
+    }
+  });
+
+  it('la API recibe el texto canónico', () => {
+    expect(validateValues([series], { series: '10/8/6' }, 'create').ok).toBe(true);
+    expect(validateValues([series], { series: '3x10' }, 'create')).toMatchObject({ ok: false });
+    expect(validateValues([series], { series: '0/8' }, 'create')).toMatchObject({
+      ok: false,
+      errors: { series: 'cada valor tiene que ser 1 o más' },
+    });
+    expect(validateValues([series], { series: Array(21).fill('1').join('/') }, 'create')).toMatchObject({
+      ok: false,
+      errors: { series: 'no puede tener más de 20 valores' },
+    });
+    expect(validateValues([peso], { peso: '62.5/65' }, 'create').ok).toBe(true);
+  });
+
+  it('parseNumberList da los números del texto canónico', () => {
+    expect(parseNumberList('62.5/65')).toEqual([62.5, 65]);
+    expect(parseNumberList('10')).toEqual([10]);
+  });
+});
+
+describe('unidad en campos numéricos', () => {
+  const pesoCorporal: FieldDefinition = { key: 'peso', type: 'number', unit: 'kg', min: 20, max: 400, required: true };
+
+  it('acepta la unidad al escribir y la muestra', () => {
+    expect(parseFieldValue(pesoCorporal, '80,5 kg')).toEqual({ ok: true, value: 80.5 });
+    expect(parseFieldValue(pesoCorporal, '80,5')).toEqual({ ok: true, value: 80.5 });
+    expect(formatFieldValue(pesoCorporal, 80.5)).toBe('80,5 kg');
+    expect(toInputText(pesoCorporal, 80.5)).toBe('80,5');
   });
 });

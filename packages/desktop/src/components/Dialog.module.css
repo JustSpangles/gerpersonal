@@ -8,6 +8,10 @@
   box-shadow: var(--shadow-raised);
 }
 
+.lg {
+  width: min(960px, calc(100vw - 2 * var(--space-lg)));
+}
+
 .dialog::backdrop {
   background: rgb(38 35 29 / 35%);
 }

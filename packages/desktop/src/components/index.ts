@@ -3,10 +3,13 @@
 export { BodyMap } from './BodyMap.tsx';
 export { Button } from './Button.tsx';
 export { Card } from './Card.tsx';
+export { ConfirmDelete } from './ConfirmDelete.tsx';
 export { Dialog } from './Dialog.tsx';
 export { EmptyState } from './EmptyState.tsx';
 export { PageHeader } from './PageHeader.tsx';
+export { Photo } from './Photo.tsx';
 export { RecordForm } from './RecordForm.tsx';
+export { RecordPhotos } from './RecordPhotos.tsx';
 export { Segmented } from './Segmented.tsx';
 export { SelectField } from './SelectField.tsx';
 export { Stat } from './Stat.tsx';

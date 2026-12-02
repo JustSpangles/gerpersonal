@@ -9,11 +9,14 @@ import { NotFoundError, ValidationError } from './errors.ts';
 import {
   attachPhoto,
   createRecord,
+  deleteAttachment,
   deleteRecord,
   findRecord,
+  getAttachment,
   getRecord,
   listAttachments,
   removeWithAttachments,
+  toFoto,
   updateRecord,
   type RecordsContext,
 } from './service.ts';
@@ -36,7 +39,7 @@ const gasto = (monto: number, categoria = 'comida') =>
 
 describe('registro de registros', () => {
   it('descubre records.ts de cada área y lleva del prefijo del código al área', () => {
-    expect([...handlers.keys()]).toEqual(['finanzas']);
+    expect([...handlers.keys()]).toEqual(['finanzas', 'gimnasio']);
     const { records } = ctx;
     expect(records.forCode('f3')?.area.id).toBe('finanzas');
     expect(records.forArea('finanzas')?.area.prefix).toBe('F');
@@ -145,6 +148,30 @@ describe('fotos', () => {
     expect(removed.code).toBe('F1');
     expect(attachments).toHaveLength(1);
     expect(ctx.db.isTransaction).toBe(false);
+  });
+
+  it('una foto se busca y se borra por su id: la fila y el archivo', () => {
+    gasto(1000);
+    const photo = attachPhoto(ctx, 'F1', JPG, NOW);
+    const file = ctx.media.resolve(photo.filePath);
+    expect(getAttachment(ctx.db, photo.id)).toEqual(photo);
+
+    expect(deleteAttachment(ctx.db, ctx.media, photo.id)).toEqual(photo);
+    expect(existsSync(file)).toBe(false);
+    expect(listAttachments(ctx.db, 'F1')).toEqual([]);
+    // El registro queda.
+    expect(findRecord(ctx, 'F1')).not.toBeNull();
+  });
+
+  it('avisa si la foto no existe', () => {
+    expect(() => getAttachment(ctx.db, 7)).toThrow(new NotFoundError('No existe la foto 7'));
+    expect(() => deleteAttachment(ctx.db, ctx.media, 7)).toThrow(new NotFoundError('No existe la foto 7'));
+  });
+
+  it('para la PC, una foto va sin la ruta del archivo', () => {
+    gasto(1000);
+    const photo = attachPhoto(ctx, 'F1', JPG, NOW);
+    expect(toFoto(photo)).toEqual({ id: photo.id, recordCode: 'F1', mime: 'image/jpeg', createdAt: NOW.toISOString() });
   });
 
   it('no deja leer ni borrar fuera de data/media', () => {

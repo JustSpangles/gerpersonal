@@ -22,26 +22,33 @@ export interface ApiClient {
   post<T>(path: string, body: unknown): Promise<T>;
   patch<T>(path: string, body: unknown): Promise<T>;
   delete(path: string): Promise<void>;
+  /** Un archivo (una foto). El token va en el encabezado, nunca en la URL. */
+  getBlob(path: string): Promise<Blob>;
+  /** Sube un archivo tal cual, con su tipo (`image/jpeg`…), y devuelve el JSON de la respuesta. */
+  upload<T>(path: string, data: Blob): Promise<T>;
 }
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 const TIMEOUT_MS = 8000;
+/** Las fotos pueden pesar varios MB y viajar por Tailscale. */
+const FILE_TIMEOUT_MS = 60_000;
+
+interface SendOptions {
+  body?: BodyInit;
+  contentType?: string;
+  timeoutMs?: number;
+}
 
 export function createApiClient(config: DesktopConfig, fetchImpl: Fetch = fetch): ApiClient {
-  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async function send(method: string, path: string, { body, contentType, timeoutMs = TIMEOUT_MS }: SendOptions = {}): Promise<Response> {
     const headers: Record<string, string> = { Authorization: `Bearer ${config.apiToken}` };
     // Sin cuerpo no se manda Content-Type: el núcleo rechaza un JSON vacío.
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (contentType !== undefined) headers['Content-Type'] = contentType;
 
     let response: Response;
     try {
-      response = await fetchImpl(`${config.coreUrl}${path}`, {
-        method,
-        headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
+      response = await fetchImpl(`${config.coreUrl}${path}`, { method, headers, body, signal: AbortSignal.timeout(timeoutMs) });
     } catch {
       throw new ApiError(0, `No se pudo conectar con el núcleo en ${config.coreUrl}`);
     }
@@ -49,15 +56,26 @@ export function createApiClient(config: DesktopConfig, fetchImpl: Fetch = fetch)
       const error = (await response.json().catch(() => null)) as Partial<ApiErrorBody> | null;
       throw new ApiError(response.status, error?.error ?? `El núcleo respondió ${response.status}`, error?.campos);
     }
+    return response;
+  }
+
+  async function json<T>(response: Response): Promise<T> {
     if (response.status === 204) return undefined as T;
     return (await response.json()) as T;
   }
 
+  // Sin cuerpo no va Content-Type: el núcleo rechaza un JSON vacío.
+  const sendJson = async <T>(method: string, path: string, body: unknown) =>
+    json<T>(await send(method, path, body === undefined ? {} : { body: JSON.stringify(body), contentType: 'application/json' }));
+
   return {
-    get: (path) => request('GET', path),
-    post: (path, body) => request('POST', path, body),
-    patch: (path, body) => request('PATCH', path, body),
-    delete: (path) => request('DELETE', path),
+    get: async (path) => json(await send('GET', path)),
+    post: (path, body) => sendJson('POST', path, body),
+    patch: (path, body) => sendJson('PATCH', path, body),
+    delete: async (path) => json(await send('DELETE', path)),
+    getBlob: async (path) => (await send('GET', path, { timeoutMs: FILE_TIMEOUT_MS })).blob(),
+    upload: async (path, data) =>
+      json(await send('POST', path, { body: data, contentType: data.type || 'application/octet-stream', timeoutMs: FILE_TIMEOUT_MS })),
   };
 }
 

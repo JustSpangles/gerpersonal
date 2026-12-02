@@ -41,7 +41,7 @@ const media = createMediaStore(join(dataDir, 'media'));
 
 const areaRoutes = await loadAreaRoutes();
 
-const app = buildServer({ db, areas, areaRoutes, media, apiToken: config.apiToken, version, logger: { level: 'warn' } });
+const app = buildServer({ db, areas, areaRoutes, media, records, apiToken: config.apiToken, version, logger: { level: 'warn' } });
 await app.listen({ port: config.port, host: config.host });
 
 console.log(`Núcleo v${version} escuchando en el puerto ${config.port} · ${areas.all.length} áreas · datos en ${dataDir}`);

@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve, sep } from 'node:path';
-import { nowTime, todayISO } from '@ger/shared';
+import { nowTime, PHOTO_EXTENSIONS, todayISO } from '@ger/shared';
 
 /**
  * Archivos de los registros (fotos), en `data/media/`. En la base se guarda
@@ -12,11 +12,7 @@ import { nowTime, todayISO } from '@ger/shared';
  */
 
 /** Tipos de foto que se guardan → extensión del archivo. */
-export const PHOTO_TYPES: Readonly<Record<string, string>> = {
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-};
+export const PHOTO_TYPES: Readonly<Record<string, string>> = PHOTO_EXTENSIONS;
 
 export interface MediaStore {
   /** Ruta absoluta de `data/media/`. */

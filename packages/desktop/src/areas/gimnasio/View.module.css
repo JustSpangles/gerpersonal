@@ -1,0 +1,245 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  padding-bottom: var(--space-lg);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  min-height: 38px;
+}
+
+.aviso {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-text-muted);
+}
+
+.toolbarAction {
+  margin-left: auto;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+
+/* Récords a la izquierda, evolución a la derecha. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr);
+  gap: var(--space-md);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-sm);
+}
+
+.cardTitle {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+}
+
+.cardSubtitle,
+.muted {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* Un error dentro de una tarjeta, con su botón de reintentar. */
+.errorRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+}
+
+.picker {
+  min-width: 220px;
+}
+
+.monthNav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.month {
+  min-width: 9.5em;
+  font-weight: var(--font-weight-bold);
+  text-align: center;
+}
+
+/* Tablas: récords, historial y pesos. */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th {
+  padding: var(--space-xs) var(--space-sm);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  text-align: left;
+}
+
+.table td {
+  padding: var(--space-sm);
+  border-bottom: 1px solid var(--color-surface-alt);
+  vertical-align: middle;
+}
+
+.table tbody tr:not(.dayRow):hover,
+.selected {
+  background: var(--color-bg);
+}
+
+.dayRow th {
+  padding-top: var(--space-md);
+  border-bottom: none;
+  color: var(--color-text);
+}
+
+.code {
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-bold);
+}
+
+.strong {
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+}
+
+.note {
+  max-width: 32ch;
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.actions {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.linkButton {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.linkButton:hover {
+  text-decoration: underline;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Comparador: dos fotos del mismo tamaño, lado a lado. */
+.compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-lg);
+}
+
+.compareSide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin: 0;
+}
+
+.comparePhoto {
+  aspect-ratio: 3 / 4;
+  max-height: 60vh;
+  object-fit: contain;
+}
+
+/* Galería */
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.galleryItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.galleryPhoto {
+  aspect-ratio: 3 / 4;
+  border: 1px solid var(--color-border);
+}
+
+.noPhoto {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-md);
+  border-style: dashed;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+.galleryActions {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+/* Elegir la foto al crear una de progreso. */
+.fileField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.fileLabel {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+@media (max-width: 900px) {
+  .split,
+  .stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

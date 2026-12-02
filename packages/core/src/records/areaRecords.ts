@@ -18,6 +18,8 @@ export interface RecordView {
   /** Campos del registro, en orden (un área puede tener registros de varios tipos). */
   fields: readonly FieldDefinition[];
   values: FieldValues;
+  /** Un aviso que va debajo de la confirmación del bot (p. ej. un récord nuevo en Gimnasio). */
+  notice?: string;
 }
 
 /** Crea un registro con los valores de un comando del bot (ya interpretados, con los fijos incluidos). */
