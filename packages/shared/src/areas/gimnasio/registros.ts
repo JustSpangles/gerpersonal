@@ -11,11 +11,24 @@ export const POSES = ['frente', 'perfil', 'espalda'] as const;
 export type Pose = (typeof POSES)[number];
 
 const FECHA: FieldDefinition = { key: 'fecha', label: 'Fecha', type: 'date', default: 'today' };
-const NOTA: FieldDefinition = { key: 'nota', label: 'Nota', type: 'text' };
+/** La nota va antes que la fecha, como en Finanzas; si lo último es una fecha, va a la fecha (`peso 80,5 - ayer`). */
+const NOTA: FieldDefinition = { key: 'nota', label: 'Nota', type: 'text', skipIfNextFits: true };
+
+/** Cómo se sintió el ejercicio, del 1 al 10 (10 = lo más difícil). */
+const DIFICULTAD: FieldDefinition = {
+  key: 'dificultad',
+  label: 'Dificultad',
+  type: 'int',
+  min: 1,
+  max: 10,
+  skippable: true,
+  hint: 'Cómo lo sentiste, del 1 al 10 (10 = lo más difícil). Si es sin peso, dejá el peso vacío: hice dominadas - 3x8 - - 7',
+};
 
 /**
- * Campos de un ejercicio, en el orden en que se escriben en el bot. La fecha
- * va antes que la nota: en el gimnasio es más común cargar algo de ayer.
+ * Campos de un ejercicio, en el orden en que se escriben en el bot:
+ * `hice press banca - 3x10 - 60 - 8 - me costó la última - ayer`.
+ * La dificultad se puede saltear: si en su lugar va texto, es la nota.
  */
 export const CAMPOS_EJERCICIO: FieldDefinition[] = [
   { key: 'ejercicio', label: 'Ejercicio', type: 'text', required: true, hint: 'Ej.: press banca, sentadilla' },
@@ -40,20 +53,21 @@ export const CAMPOS_EJERCICIO: FieldDefinition[] = [
     maxItems: 20,
     hint: 'En kg: uno para todas (60) o uno por serie (50/55/60). Sin peso: con el cuerpo',
   },
-  FECHA,
+  DIFICULTAD,
   NOTA,
+  FECHA,
 ];
 
 export const CAMPOS_PESO: FieldDefinition[] = [
   { key: 'peso', label: 'Peso', type: 'number', unit: 'kg', min: 20, max: 400, required: true, hint: 'En kg. Ej.: 80,5' },
-  FECHA,
   NOTA,
+  FECHA,
 ];
 
 export const CAMPOS_PROGRESO: FieldDefinition[] = [
   { key: 'pose', label: 'Pose', type: 'enum', options: [...POSES], default: 'frente' },
-  FECHA,
   NOTA,
+  FECHA,
 ];
 
 // --- Ejercicios -----------------------------------------------------------------
@@ -74,6 +88,8 @@ export interface Ejercicio {
   peso: string | null;
   /** Las series una por una. */
   detalle: Serie[];
+  /** Cómo se sintió, del 1 al 10 (10 = lo más difícil), o `null`. */
+  dificultad: number | null;
   /** AAAA-MM-DD */
   fecha: string;
   nota: string | null;
@@ -85,6 +101,7 @@ export interface EjercicioInput {
   ejercicio: string;
   series: string;
   peso?: string | null;
+  dificultad?: number | null;
   fecha?: string | null;
   nota?: string | null;
 }

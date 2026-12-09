@@ -39,20 +39,20 @@ import {
 const ejercicio = (e: Ejercicio, notice?: string): RecordView => ({
   code: e.code,
   fields: CAMPOS_EJERCICIO,
-  values: { ejercicio: e.ejercicio, series: e.series, peso: e.peso, fecha: e.fecha, nota: e.nota },
+  values: { ejercicio: e.ejercicio, series: e.series, peso: e.peso, dificultad: e.dificultad, nota: e.nota, fecha: e.fecha },
   ...(notice ? { notice } : {}),
 });
 
 const peso = (p: PesoCorporal): RecordView => ({
   code: p.code,
   fields: CAMPOS_PESO,
-  values: { peso: p.peso, fecha: p.fecha, nota: p.nota },
+  values: { peso: p.peso, nota: p.nota, fecha: p.fecha },
 });
 
 const progreso = (p: Progreso): RecordView => ({
   code: p.code,
   fields: CAMPOS_PROGRESO,
-  values: { pose: p.pose, fecha: p.fecha, nota: p.nota },
+  values: { pose: p.pose, nota: p.nota, fecha: p.fecha },
 });
 
 /** Los valores vienen sin tipo propio; el servicio los valida igual que si vinieran de la API. */

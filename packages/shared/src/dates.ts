@@ -91,7 +91,7 @@ const RELATIVE_DAYS: Record<string, number> = {
  * `mañana`, `16/11`, `16/11/26`, `16/11/2026` y `2026-11-16`.
  * Sin año, toma el año actual. Devuelve `null` si no es una fecha válida.
  */
-export function parseDateInput(text: string, now: Date = new Date()): string | null {
+export function parseDateInput(text: string, now: Date = new Date(), options: { future?: boolean } = {}): string | null {
   const s = normalizeText(text);
   const today = todayISO(now);
   const relative = RELATIVE_DAYS[s];
@@ -104,7 +104,13 @@ export function parseDateInput(text: string, now: Date = new Date()): string | n
   const [, d, m, y] = match;
   const year = y === undefined ? today.slice(0, 4) : y.length === 2 ? `20${y}` : y;
   const iso = `${year}-${m!.padStart(2, '0')}-${d!.padStart(2, '0')}`;
-  return isValidISODate(iso) ? iso : null;
+  if (!isValidISODate(iso)) return null;
+  // Para algo que se agenda: sin año, una fecha que ya pasó es la del año que viene (en diciembre, `5/1` es enero próximo).
+  if (options.future && y === undefined && iso < today) {
+    const next = `${Number(year) + 1}${iso.slice(4)}`;
+    return isValidISODate(next) ? next : null;
+  }
+  return iso;
 }
 
 /** Interpreta una hora: `13:30`, `13.30`, `13`, `9hs`, `ahora`. Devuelve `HH:MM` o `null`. */
@@ -121,6 +127,23 @@ export function parseTimeInput(text: string, now: Date = new Date()): string | n
 export function formatDate(iso: string, options: { year?: boolean } = {}): string {
   const [y, m, d] = iso.split('-');
   return options.year ? `${d}/${m}/${y}` : `${d}/${m}`;
+}
+
+const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'] as const;
+
+/** Día de la semana de una fecha ISO: `2026-12-19` → `sábado`. */
+export function weekday(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
+  return DIAS_SEMANA[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]!;
+}
+
+/** Días de una fecha ISO a otra (negativo si la segunda es antes). */
+export function daysBetween(from: string, to: string): number {
+  const toUTC = (iso: string) => {
+    const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
+    return Date.UTC(y, m - 1, d);
+  };
+  return Math.round((toUTC(to) - toUTC(from)) / 86_400_000);
 }
 
 /** Mes (`AAAA-MM`) de una fecha ISO. */

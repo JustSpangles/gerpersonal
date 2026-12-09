@@ -72,3 +72,30 @@ export const tokens = {
 } as const;
 
 export type Tokens = typeof tokens;
+
+/**
+ * Paletas de colores en lista (no son variables CSS).
+ * - `concepts`: colores automáticos de los conceptos de Finanzas, en este
+ *   orden (la paleta categórica validada para daltonismo). Cada concepto
+ *   toma siempre el mismo, según su nombre.
+ * - `conceptChoices`: los que se pueden elegir a mano (los de arriba y algunos más).
+ * - `other`: "Otros" en la torta (los conceptos chicos juntos).
+ */
+export const palettes = {
+  concepts: ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'],
+  conceptChoices: [
+    '#2a78d6',
+    '#eb6834',
+    '#1baf7a',
+    '#eda100',
+    '#e87ba4',
+    '#008300',
+    '#6250d6',
+    '#e34948',
+    '#0f7c8c',
+    '#8c6d46',
+    '#b0412e',
+    '#7d7a72',
+  ],
+  other: '#a39e93',
+} as const;

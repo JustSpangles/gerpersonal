@@ -15,6 +15,11 @@ export interface BotTransport<M extends IncomingMessage = IncomingMessage> {
   start(onMessage: (message: M) => Promise<void>): Promise<void>;
   /** Manda una respuesta al chat del mensaje `to`. */
   send(to: M, reply: OutgoingMessage): Promise<void>;
+  /**
+   * Manda un mensaje que no responde a nada (un aviso) a un número de la
+   * lista blanca. Tira error si no está conectado: el que avisa reintenta después.
+   */
+  notify?(number: string, message: OutgoingMessage): Promise<void>;
   stop(): Promise<void>;
 }
 

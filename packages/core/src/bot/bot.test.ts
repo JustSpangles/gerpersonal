@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { findEvento } from '../areas/calendario/service.ts';
 import { findMovimiento, listMovimientos } from '../areas/finanzas/service.ts';
 import { attachPhoto, listAttachments } from '../records/service.ts';
 import { codeInBotMessage } from './bot.ts';
@@ -38,7 +39,7 @@ describe('lista blanca', () => {
 describe('comandos de Finanzas', () => {
   it('solo la palabra clave → formato y ejemplo, con la palabra que se usó', async () => {
     const reply = await t.say('Pagué');
-    expect(reply.split('\n').slice(0, 2)).toEqual(['💰 *Anotar un gasto*', 'pagué monto - categoría - nota - fecha']);
+    expect(reply.split('\n').slice(0, 2)).toEqual(['💰 *Anotar un gasto*', 'pagué monto - concepto - nota - fecha']);
     expect(reply).toContain('Ejemplo: gasté 1.500 - comida - almuerzo con Juan - ayer');
   });
 
@@ -62,13 +63,13 @@ describe('comandos de Finanzas', () => {
   it('si un campo está mal, dice cuál, repite el formato y no gasta un código', async () => {
     const reply = await t.say('gasté mil - comida');
     expect(reply.split('\n\n')[0]).toBe('⚠️ Monto: no es un monto válido (ej.: 1.500 o 1500,50)');
-    expect(reply).toContain('gasté monto - categoría - nota - fecha');
+    expect(reply).toContain('gasté monto - concepto - nota - fecha');
     expect(await t.say('gasté 100 - comida')).toContain('F1 guardado');
   });
 
   it('avisa lo que falta y lo que sobra', async () => {
-    expect((await t.say('gasté 1500')).split('\n')[0]).toBe('⚠️ Falta: categoría');
-    expect((await t.say('gasté - comida - nota')).split('\n')[0]).toBe('⚠️ Falta: monto');
+    expect((await t.say('gasté 1500')).split('\n')[0]).toBe('⚠️ Falta: concepto');
+    expect((await t.say('gasté 1500 - - nota')).split('\n')[0]).toBe('⚠️ Falta: concepto');
     expect((await t.say('gasté 1 - a - b - hoy - otra')).split('\n')[0]).toBe(
       '⚠️ Sobran campos: escribiste 5 y lleva hasta 4, separados por « - »',
     );
@@ -83,7 +84,7 @@ describe('ayuda y mensajes que no entiende', () => {
     expect(reply).toContain(
       '🏋️ *Gimnasio*\n• *hice* (ejercicio): anotar un ejercicio\n• *peso* (me pesé): anotar tu peso\n• *progreso*: guardar una foto de progreso',
     );
-    expect(reply).toContain('_Más adelante: Salud, Trabajo (gasista), Alimentación, Calendario y Sobre mí._');
+    expect(reply).toContain('_Más adelante: Salud, Trabajo (gasista), Alimentación y Sobre mí._');
   });
 
   it('lo que no es un comando, y lo que no es texto ni foto', async () => {
@@ -110,9 +111,10 @@ describe('ver', () => {
         '💰 *F1* · Finanzas',
         'Tipo: Gasto',
         'Monto: $ 1.500',
-        'Categoría: comida',
+        'Concepto: comida',
         'Nota: —',
         'Fecha: 19/11',
+        'Cuota: —',
         '📎 2 fotos',
         '_Para corregir: editar F1 campo - valor_',
       ].join('\n'),
@@ -143,7 +145,7 @@ describe('editar', () => {
   });
 
   it('acepta el campo sin tilde, sin guion, y cambiar el tipo', async () => {
-    expect(await t.say('editar F1 categoria super')).toContain('Categoría: comida → super');
+    expect(await t.say('editar F1 categoria super')).toContain('Concepto: comida → super');
     expect(await t.say('Editar F1 tipo - ingreso')).toContain('Tipo: Gasto → Ingreso');
   });
 
@@ -159,9 +161,9 @@ describe('editar', () => {
     expect(await t.say('editar F1 monto -')).toBe('⚠️ Falta: monto\nFormato: editar F1 monto - valor');
     expect(await t.say('editar F1 fecha')).toBe('⚠️ Falta: fecha\nFormato: editar F1 fecha - valor');
     expect(await t.say('editar F1 color - rojo')).toBe(
-      '⚠️ F1 no tiene el campo «color». Tiene: tipo, monto, categoría, nota y fecha.\nFormato: editar F1 campo - valor',
+      '⚠️ F1 no tiene el campo «color». Tiene: tipo, monto, concepto, nota, fecha y cuota.\nFormato: editar F1 campo - valor',
     );
-    expect(await t.say('editar F1')).toBe('✏️ ¿Qué campo de F1? Tiene: tipo, monto, categoría, nota y fecha.\nFormato: editar F1 campo - valor');
+    expect(await t.say('editar F1')).toBe('✏️ ¿Qué campo de F1? Tiene: tipo, monto, concepto, nota, fecha y cuota.\nFormato: editar F1 campo - valor');
     expect(await t.say('editar F7 monto - 1')).toBe('⚠️ No existe el registro F7.');
     expect(await t.say('editar')).toContain('editar código campo - valor');
     expect(findMovimiento(t.ctx.db, 'F1')?.monto).toBe(150000);
@@ -305,8 +307,9 @@ describe('comandos de Gimnasio', () => {
 
   it('con 4 campos (3 - 10 - 60) marca el error y no guarda nada', async () => {
     const reply = await t.say('hice press banca - 3 - 10 - 60');
-    expect(reply.startsWith('⚠️ Fecha: no es una fecha válida')).toBe(true);
-    expect(reply).toContain('hice ejercicio - series - peso - fecha - nota');
+    // Una serie de 3, 10 kg y dificultad 60: la dificultad va del 1 al 10.
+    expect(reply.startsWith('⚠️ Dificultad: tiene que ser 10 o menos')).toBe(true);
+    expect(reply).toContain('hice ejercicio - series - peso - dificultad - nota - fecha');
     expect(reply.split('\n')[1]).toBe('💡 Si las series son iguales, van juntas: 3x10 (no 3 - 10).');
     expect(await t.say('ver G1')).toBe('⚠️ No existe el registro G1.');
   });
@@ -354,6 +357,40 @@ describe('comandos de Gimnasio', () => {
   it('una foto con una palabra clave sola que pide campos sigue preguntando de qué registro es', async () => {
     expect(await t.say('', photo('gasté'))).toContain('¿De qué registro es la foto?');
     expect(listMovimientos(t.ctx.db)).toEqual([]);
+  });
+});
+
+describe('agendar y la pregunta del aviso', () => {
+  const aviso = (code: string) => findEvento(t.ctx.db, code)?.aviso;
+
+  it('agenda, pregunta y guarda el aviso según la respuesta', async () => {
+    const reply = await t.say('agendar - 19/12 - 21:30 - cenar con papá - acordate de comprar papas');
+    expect(reply.split('\n')[0]).toBe('✅ 📅 E1 guardado: 19/12 · 21:30 · cenar con papá · acordate de comprar papas');
+    expect(reply).toContain('¿Te lo recuerdo con *3* o *7* días de anticipación?');
+    expect(await t.say('7 días')).toBe('🔔 E1: te aviso 7 y 3 días antes.');
+    expect(aviso('E1')).toBe('7');
+
+    await t.say('agendar 20/12 - otra cosa');
+    expect(await t.say('3')).toBe('🔔 E2: te aviso 3 días antes.');
+    expect(aviso('E2')).toBe('3');
+  });
+
+  it('la hora se puede saltear; sin año, una fecha que ya pasó es la del año que viene', async () => {
+    expect((await t.say('agendar 5/1 - vacaciones')).split('\n')[0]).toBe('✅ 📅 E1 guardado: 05/01 · vacaciones');
+    expect(findEvento(t.ctx.db, 'E1')).toMatchObject({ fecha: '2027-01-05', hora: null });
+  });
+
+  it('"no", otra cosa o no contestar: queda sin aviso (y lo otro se hace igual)', async () => {
+    await t.say('agendar 19/12 - a');
+    expect(await t.say('No')).toBe('👌 E1: sin aviso.');
+    await t.say('agendar 19/12 - b');
+    expect(await t.say('gasté 100 - café')).toContain('F1 guardado');
+    expect(aviso('E2')).toBe('no');
+    // Pasada la media hora, un "3" ya no responde la pregunta.
+    await t.say('agendar 19/12 - c');
+    t.clock.now = new Date(t.clock.now.getTime() + 31 * 60 * 1000);
+    expect(await t.say('3')).not.toContain('E3');
+    expect(aviso('E3')).toBe('no');
   });
 });
 

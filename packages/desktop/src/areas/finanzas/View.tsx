@@ -1,7 +1,10 @@
 import { addMonths, formatDate, formatMoney, formatMonth, isValidMonth, monthOf, monthRange, todayISO, type FieldValues } from '@ger/shared';
 import {
-  CAMPOS_MOVIMIENTO,
+  CAMPOS_REGISTRO_MOVIMIENTO,
+  formatCuota,
   type CategoriasResponse,
+  type ColoresResponse,
+  type CuotasResponse,
   type Movimiento,
   type MovimientoResponse,
   type MovimientosResponse,
@@ -13,10 +16,12 @@ import { Button, Card, ConfirmDelete, Dialog, EmptyState, RecordForm, RecordPhot
 import { useCore } from '../../core/CoreProvider.tsx';
 import { useApiQuery } from '../../core/useApi.ts';
 import { areaRoute, navigate } from '../../router.ts';
-import { tokens } from '../../theme/index.ts';
 import { AreaLayout } from '../AreaLayout.tsx';
 import type { AreaViewProps } from '../types.ts';
-import { BalanceChart, CategoryBars, MonthlyChart, MonthlyTable } from './charts.tsx';
+import { BalanceChart, CategoryBars, ConceptPie, MonthlyChart, MonthlyTable } from './charts.tsx';
+import { ColorDialog } from './ColorDialog.tsx';
+import { colorDeConcepto } from './colores.ts';
+import { Cuotas } from './Cuotas.tsx';
 import { MovimientosTable } from './MovimientosTable.tsx';
 import styles from './View.module.css';
 
@@ -43,6 +48,13 @@ export default function FinanzasView({ area, query }: AreaViewProps) {
   const resumen = useApiQuery<ResumenFinanzas>(`${BASE}/resumen?mes=${mes}&meses=12`);
   const lista = useApiQuery<MovimientosResponse>(`${BASE}/movimientos?desde=${desde}&hasta=${hasta}`);
   const categorias = useApiQuery<CategoriasResponse>(`${BASE}/categorias`);
+  const cuotas = useApiQuery<CuotasResponse>(`${BASE}/cuotas`);
+  const colores = useApiQuery<ColoresResponse>(`${BASE}/colores`);
+  // Recién guardados, mientras se vuelven a pedir.
+  const [coloresGuardados, setColoresGuardados] = useState<ColoresResponse | null>(null);
+  const [colorDe, setColorDe] = useState<string | null>(null);
+  const datosColores = coloresGuardados ?? colores.data;
+  const colorOf = (concepto: string) => colorDeConcepto(concepto, datosColores);
 
   const [editor, setEditor] = useState<Editor | null>(null);
   const [aBorrar, setABorrar] = useState<Movimiento | null>(null);
@@ -69,6 +81,7 @@ export default function FinanzasView({ area, query }: AreaViewProps) {
     resumen.reload();
     lista.reload();
     categorias.reload();
+    cuotas.reload();
   };
 
   async function guardar(values: FieldValues) {
@@ -174,8 +187,8 @@ export default function FinanzasView({ area, query }: AreaViewProps) {
               <Card className={`${styles.chartCard} ${styles.categoriesCard}`}>
                 <div className={styles.cardHeader}>
                   <div>
-                    <h3 className={styles.cardTitle}>Por categoría</h3>
-                    <p className={styles.cardSubtitle}>{capitalizar(formatMonth(mes))}</p>
+                    <h3 className={styles.cardTitle}>Por concepto</h3>
+                    <p className={styles.cardSubtitle}>{capitalizar(formatMonth(mes))} · tocá un color para cambiarlo</p>
                   </div>
                   <Segmented
                     label="Tipo de movimiento"
@@ -188,12 +201,16 @@ export default function FinanzasView({ area, query }: AreaViewProps) {
                   />
                 </div>
                 {datos && datos.porCategoria[tipoCategorias].length > 0 ? (
-                  <CategoryBars
-                    items={datos.porCategoria[tipoCategorias]}
-                    color={tipoCategorias === 'egreso' ? tokens.chart.expense : tokens.chart.income}
-                    selected={categoria}
-                    onSelect={setCategoria}
-                  />
+                  <>
+                    <ConceptPie items={datos.porCategoria[tipoCategorias]} colorOf={colorOf} />
+                    <CategoryBars
+                      items={datos.porCategoria[tipoCategorias]}
+                      colorOf={colorOf}
+                      selected={categoria}
+                      onSelect={setCategoria}
+                      onPickColor={setColorDe}
+                    />
+                  </>
                 ) : (
                   <p className={styles.muted}>{datos ? `Sin ${tipoCategorias === 'egreso' ? 'gastos' : 'ingresos'} este mes.` : '…'}</p>
                 )}
@@ -212,6 +229,8 @@ export default function FinanzasView({ area, query }: AreaViewProps) {
               </Card>
             </div>
 
+            <Cuotas datos={cuotas.data} />
+
             <Card>
               <div className={styles.cardHeader}>
                 <div>
@@ -220,7 +239,7 @@ export default function FinanzasView({ area, query }: AreaViewProps) {
                     {lista.data ? `${movimientos.length} de ${lista.data.movimientos.length}` : '…'}
                     {categoria && (
                       <>
-                        {' · '}categoría <strong>{categoria}</strong>{' '}
+                        {' · '}concepto <strong>{categoria}</strong>{' '}
                         <Button variant="ghost" size="sm" onClick={() => setCategoria(null)}>
                           Quitar filtro
                         </Button>
@@ -260,9 +279,13 @@ export default function FinanzasView({ area, query }: AreaViewProps) {
       >
         {editor && (
           <RecordForm
-            fields={CAMPOS_MOVIMIENTO}
+            fields={CAMPOS_REGISTRO_MOVIMIENTO}
             mode={editor.mode}
-            initial={editor.mode === 'update' ? editor.movimiento : { tipo: editor.tipo, fecha: hoy }}
+            initial={
+              editor.mode === 'update'
+                ? { ...editor.movimiento, cuota: textoCuotaDe(editor.movimiento) }
+                : { tipo: editor.tipo, fecha: hoy }
+            }
             suggestions={{ categoria: categorias.data?.categorias ?? [] }}
             submitLabel="Guardar"
             onSubmit={guardar}
@@ -271,6 +294,16 @@ export default function FinanzasView({ area, query }: AreaViewProps) {
         )}
         {editor?.mode === 'update' && <RecordPhotos code={editor.movimiento.code} />}
       </Dialog>
+
+      <ColorDialog
+        concepto={colorDe}
+        colores={datosColores}
+        onClose={() => setColorDe(null)}
+        onSaved={(nuevos) => {
+          setColoresGuardados(nuevos);
+          colores.reload();
+        }}
+      />
 
       <Dialog open={aBorrar !== null} title={`¿Borrar ${aBorrar?.code ?? ''}?`} onClose={() => setABorrar(null)}>
         {aBorrar && (
@@ -289,9 +322,15 @@ export default function FinanzasView({ area, query }: AreaViewProps) {
   );
 }
 
-/** `$ 1.500 · comida · 15/11`, como la confirmación del bot. */
+/** `$ 1.500 · comida · 15/11 · cuota 2 de 12`, como la confirmación del bot. */
 function describir(m: Movimiento): string {
-  return [formatMoney(m.monto), m.categoria, m.nota, formatDate(m.fecha)].filter(Boolean).join(' · ');
+  const cuota = textoCuotaDe(m);
+  return [formatMoney(m.monto), m.categoria, m.nota, formatDate(m.fecha), cuota && `cuota ${cuota}`].filter(Boolean).join(' · ');
+}
+
+/** La cuota como se escribe en el formulario (`2 de 12`), o `null`. */
+function textoCuotaDe(m: Movimiento): string | null {
+  return m.cuota === null ? null : formatCuota(m.cuota, m.cuotas);
 }
 
 function capitalizar(text: string): string {

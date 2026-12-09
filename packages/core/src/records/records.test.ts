@@ -39,7 +39,7 @@ const gasto = (monto: number, categoria = 'comida') =>
 
 describe('registro de registros', () => {
   it('descubre records.ts de cada área y lleva del prefijo del código al área', () => {
-    expect([...handlers.keys()]).toEqual(['finanzas', 'gimnasio']);
+    expect([...handlers.keys()]).toEqual(['calendario', 'finanzas', 'gimnasio']);
     const { records } = ctx;
     expect(records.forCode('f3')?.area.id).toBe('finanzas');
     expect(records.forArea('finanzas')?.area.prefix).toBe('F');

@@ -150,4 +150,20 @@ describe('registro de áreas', () => {
       ['ingreso', { tipo: 'ingreso' }],
     ]);
   });
+
+  it('un campo que le cede su lugar al siguiente tiene que ser opcional y no el último', () => {
+    const base = {
+      id: 'a',
+      description: 'x',
+      keywords: ['anotar'],
+      example: 'anotar algo',
+    };
+    const build = (fields: object[]) => () =>
+      buildRegistry({ 'areas/prueba/definition.ts': mod(area({ commands: [{ ...base, fields } as never] })) });
+    const nota = { key: 'nota', type: 'text', skipIfNextFits: true };
+    const fecha = { key: 'fecha', type: 'date', default: 'today' };
+    expect(build([nota, fecha])).not.toThrow();
+    expect(build([fecha, nota])).toThrow(/es el último que se escribe/);
+    expect(build([{ ...nota, required: true }, fecha])).toThrow(/no puede cederle su lugar al siguiente si es obligatorio/);
+  });
 });

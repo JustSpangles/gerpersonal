@@ -19,6 +19,25 @@ const fieldBase = {
   /** Ayuda corta debajo del campo en el formulario. */
   hint: z.string().min(1).optional(),
   required: z.boolean().optional(),
+  /**
+   * En el bot, un opcional que le cede su lugar al campo siguiente: si es lo
+   * último que se escribió y sirve para el siguiente, va al siguiente.
+   * `gasté 1500 - super - ayer`: "ayer" es la fecha, no la nota. No puede ser
+   * el último campo que se escribe.
+   */
+  skipIfNextFits: z.boolean().optional(),
+  /**
+   * En el bot, un opcional que se puede saltear sin dejar el lugar vacío: si
+   * lo escrito en su lugar no es de su tipo, el campo queda vacío y lo escrito
+   * pasa al siguiente. `hice press banca - 3x10 - 60 - me costó`: "me costó"
+   * no es la dificultad, es la nota. (Un número fuera de rango sí es un error.)
+   * Puede ir antes de un obligatorio, pero no puede ser el último campo.
+   */
+  skippable: z.boolean().optional(),
+  /** En el resumen de una línea, el valor va con su nombre: `cuota 2 de 12` en vez de `2 de 12`. */
+  summaryWithLabel: z.boolean().optional(),
+  /** Un valor que no se muestra en el resumen de una línea porque no dice nada (el aviso `no` de un evento). */
+  summaryOmit: z.union([z.string(), z.number()]).optional(),
 };
 
 const numberLimits = {
@@ -63,7 +82,13 @@ export const fieldSchema = z.discriminatedUnion('type', [
       message: 'el valor por defecto tiene que ser una de las opciones',
     }),
   /** Fecha (AAAA-MM-DD). `today` = hoy en la zona horaria del sistema. */
-  z.object({ ...fieldBase, type: z.literal('date'), default: z.literal('today').optional() }),
+  z.object({
+    ...fieldBase,
+    type: z.literal('date'),
+    default: z.literal('today').optional(),
+    /** Para lo que se agenda: sin año, una fecha que ya pasó es la del año que viene. */
+    future: z.boolean().optional(),
+  }),
   /** Hora (HH:mm, 24 h). `now` = ahora. */
   z.object({ ...fieldBase, type: z.literal('time'), default: z.literal('now').optional() }),
 ]);

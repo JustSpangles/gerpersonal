@@ -243,3 +243,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.difficulty {
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

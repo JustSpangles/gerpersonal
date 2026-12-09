@@ -59,3 +59,13 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
+
+.cuota {
+  margin-left: var(--space-sm);
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-alt);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}

@@ -7,13 +7,16 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
-import { tokens } from '../../theme/index.ts';
+import { palettes, tokens } from '../../theme/index.ts';
 import styles from './charts.module.css';
 
 /**
@@ -206,34 +209,49 @@ export function BalanceChart({ meses }: { meses: readonly ResumenMes[] }) {
   );
 }
 
-// --- Por categoría ----------------------------------------------------------------
+// --- Por concepto ----------------------------------------------------------------
 
 interface CategoryBarsProps {
   items: readonly TotalCategoria[];
-  color: string;
+  /** El color de cada concepto (el elegido o el automático). */
+  colorOf(concepto: string): string;
   selected: string | null;
   onSelect(categoria: string | null): void;
+  /** Tocar el color de un concepto, para cambiarlo. */
+  onPickColor?(concepto: string): void;
 }
 
 /**
  * Barras horizontales ordenadas, de mayor a menor, con el monto y el % del
- * total. Tocar una categoría filtra la lista de movimientos.
+ * total, cada una con el color de su concepto. Tocar un concepto filtra la
+ * lista de movimientos; tocar su color, lo cambia.
  */
-export function CategoryBars({ items, color, selected, onSelect }: CategoryBarsProps) {
+export function CategoryBars({ items, colorOf, selected, onSelect, onPickColor }: CategoryBarsProps) {
   const total = items.reduce((sum, item) => sum + item.total, 0);
   const max = items[0]?.total ?? 0;
   return (
     <ul className={styles.categories}>
       {items.map((item) => {
         const isSelected = item.categoria === selected;
+        const color = colorOf(item.categoria);
         return (
-          <li key={item.categoria}>
+          <li key={item.categoria} className={styles.categoryRow}>
+            {onPickColor && (
+              <button
+                type="button"
+                className={styles.swatchButton}
+                style={{ background: color }}
+                onClick={() => onPickColor(item.categoria)}
+                title={`Cambiar el color de ${item.categoria}`}
+                aria-label={`Cambiar el color de ${item.categoria}`}
+              />
+            )}
             <button
               type="button"
               className={styles.category}
               aria-pressed={isSelected}
               onClick={() => onSelect(isSelected ? null : item.categoria)}
-              title={isSelected ? 'Mostrar todas las categorías' : `Ver solo ${item.categoria}`}
+              title={isSelected ? 'Mostrar todos los conceptos' : `Ver solo ${item.categoria}`}
             >
               <span className={styles.categoryName}>{item.categoria}</span>
               <span className={styles.categoryValue}>
@@ -248,6 +266,80 @@ export function CategoryBars({ items, color, selected, onSelect }: CategoryBarsP
         );
       })}
     </ul>
+  );
+}
+
+/** Cuántos conceptos van con su propia porción; el resto se junta en "Otros". */
+const PIE_MAX_SLICES = 7;
+
+interface PieSlice {
+  concepto: string;
+  total: number;
+  color: string;
+}
+
+/**
+ * Torta (con agujero) de los gastos del mes por concepto, con el % en las
+ * porciones grandes y el total en el medio. Los conceptos chicos van juntos en "Otros".
+ */
+export function ConceptPie({ items, colorOf }: { items: readonly TotalCategoria[]; colorOf(concepto: string): string }) {
+  const total = items.reduce((sum, item) => sum + item.total, 0);
+  const grandes = items.slice(0, items.length > PIE_MAX_SLICES ? PIE_MAX_SLICES - 1 : PIE_MAX_SLICES);
+  const resto = items.slice(grandes.length);
+  const data: PieSlice[] = grandes.map((item) => ({ concepto: item.categoria, total: item.total, color: colorOf(item.categoria) }));
+  if (resto.length > 0) {
+    data.push({ concepto: `Otros (${resto.length})`, total: resto.reduce((sum, item) => sum + item.total, 0), color: palettes.other });
+  }
+  const pct = (value: number) => `${Math.round((value / total) * 100)}%`;
+
+  return (
+    <div className={styles.pie}>
+      <ResponsiveContainer width="100%" height={200}>
+        <PieChart>
+          <Pie
+            data={data}
+            dataKey="total"
+            nameKey="concepto"
+            innerRadius="52%"
+            outerRadius="92%"
+            startAngle={90}
+            endAngle={-270}
+            stroke={tokens.color.surface}
+            strokeWidth={2}
+            isAnimationActive={false}
+            labelLine={false}
+            label={(props: { cx?: number; cy?: number; midAngle?: number; innerRadius?: number; outerRadius?: number; value?: number }) => {
+              const { cx = 0, cy = 0, midAngle = 0, innerRadius = 0, outerRadius = 0, value = 0 } = props;
+              // Solo en las porciones que tienen lugar para el número.
+              if (value / total < 0.06) return null;
+              const radius = (Number(innerRadius) + Number(outerRadius)) / 2;
+              const x = cx + radius * Math.cos((-midAngle * Math.PI) / 180);
+              const y = cy + radius * Math.sin((-midAngle * Math.PI) / 180);
+              return (
+                <text x={x} y={y} textAnchor="middle" dominantBaseline="central" fill="#ffffff" fontSize={12} fontWeight={700}>
+                  {pct(value)}
+                </text>
+              );
+            }}
+          >
+            {data.map((slice) => (
+              <Cell key={slice.concepto} fill={slice.color} />
+            ))}
+          </Pie>
+          <Tooltip
+            content={({ active, payload }) => {
+              const slice = payload?.[0]?.payload as PieSlice | undefined;
+              if (!active || !slice) return null;
+              return <ChartTooltip title={`${slice.concepto} · ${pct(slice.total)}`} rows={[{ color: slice.color, label: 'Gastado', value: slice.total }]} />;
+            }}
+          />
+        </PieChart>
+      </ResponsiveContainer>
+      <div className={styles.pieCenter} aria-hidden="true">
+        <span className={styles.pieTotal}>{formatMoneyShort(total)}</span>
+        <span className={styles.pieLabel}>en total</span>
+      </div>
+    </div>
   );
 }
 

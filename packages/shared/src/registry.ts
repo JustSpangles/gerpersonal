@@ -124,12 +124,23 @@ function checkCommand(where: string, command: CommandDefinition): string[] {
   // En el bot los campos se escriben en orden y los opcionales se pueden omitir
   // al final: después de un campo opcional no puede venir uno obligatorio.
   let firstOptional: string | undefined;
-  for (const field of command.fields) {
-    if (field.key in command.fixed) continue;
-    if (!isRequired(field)) firstOptional ??= field.key;
+  const written = command.fields.filter((field) => !(field.key in command.fixed));
+  written.forEach((field, i) => {
+    // Un opcional que se saltea solo (`skippable`) no obliga a dejar su lugar vacío: puede ir antes de un obligatorio.
+    if (field.skippable) {
+      if (isRequired(field)) problems.push(`${where}: el campo "${field.key}" no puede saltearse si es obligatorio`);
+      if (i === written.length - 1) problems.push(`${where}: el campo "${field.key}" no puede saltearse si es el último que se escribe`);
+    } else if (!isRequired(field)) firstOptional ??= field.key;
     else if (firstOptional) {
       problems.push(`${where}: el campo obligatorio "${field.key}" tiene que ir antes que el opcional "${firstOptional}"`);
     }
-  }
+    // Un campo que le cede su lugar al siguiente tiene que ser opcional y tener un siguiente.
+    if (field.skipIfNextFits && isRequired(field)) {
+      problems.push(`${where}: el campo "${field.key}" no puede cederle su lugar al siguiente si es obligatorio`);
+    }
+    if (field.skipIfNextFits && i === written.length - 1) {
+      problems.push(`${where}: el campo "${field.key}" es el último que se escribe: no tiene a quién cederle su lugar`);
+    }
+  });
   return problems;
 }

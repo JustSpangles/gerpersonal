@@ -116,6 +116,27 @@ describe('interpretar los campos de un comando', () => {
     });
   });
 
+  it('si en el lugar de la nota va una fecha (y es lo último), es la fecha', () => {
+    expect(parseCommandArgs(gasto, '1500 - super - ayer', NOW)).toEqual({
+      ok: true,
+      values: { tipo: 'egreso', monto: 150000, categoria: 'super', fecha: '2026-11-18' },
+    });
+    expect(parseCommandArgs(gasto, '1500 - super - 16/11', NOW)).toEqual({
+      ok: true,
+      values: { tipo: 'egreso', monto: 150000, categoria: 'super', fecha: '2026-11-16' },
+    });
+    // Lo que no es una fecha sigue siendo la nota.
+    expect(parseCommandArgs(gasto, '1500 - super - compra semanal', NOW)).toEqual({
+      ok: true,
+      values: { tipo: 'egreso', monto: 150000, categoria: 'super', nota: 'compra semanal' },
+    });
+    // Con nota y fecha, cada una en su lugar aunque la nota parezca una fecha.
+    expect(parseCommandArgs(gasto, '1500 - super - hoy - ayer', NOW)).toEqual({
+      ok: true,
+      values: { tipo: 'egreso', monto: 150000, categoria: 'super', nota: 'hoy', fecha: '2026-11-18' },
+    });
+  });
+
   it('los opcionales del final se pueden omitir y los del medio dejar vacíos', () => {
     expect(parseCommandArgs(gasto, '1500 - comida', NOW)).toEqual({
       ok: true,
@@ -140,7 +161,12 @@ describe('interpretar los campos de un comando', () => {
 
   it('avisa lo que falta y lo que sobra', () => {
     expect(parseCommandArgs(gasto, '1500', NOW)).toEqual({ ok: false, errors: { categoria: 'falta' } });
-    expect(parseCommandArgs(gasto, '- comida', NOW)).toEqual({ ok: false, errors: { monto: 'falta' } });
+    // Un guion pegado a la palabra clave se ignora: `comida` queda en el lugar del monto.
+    expect(parseCommandArgs(gasto, '- comida', NOW)).toEqual({
+      ok: false,
+      errors: { monto: 'no es un monto válido (ej.: 1.500 o 1500,50)', categoria: 'falta' },
+    });
+    expect(parseCommandArgs(gasto, '- 1500 - comida', NOW)).toEqual({ ok: true, values: { tipo: 'egreso', monto: 150000, categoria: 'comida' } });
     const sobran = parseCommandArgs(gasto, '1 - a - b - hoy - otra', NOW);
     expect(sobran).toEqual({ ok: false, errors: { _: expect.stringContaining('escribiste 5 y lleva hasta 4') } });
   });
@@ -162,10 +188,10 @@ describe('mensaje de formato', () => {
     expect(commandHelp(finanzas, gasto)).toBe(
       [
         '💰 *Anotar un gasto*',
-        'gasté monto - categoría - nota - fecha',
+        'gasté monto - concepto - nota - fecha',
         '• Monto: en pesos. Ej.: 1.500 o 1500,50',
-        '• Categoría: ej.: comida, transporte, sueldo',
-        '• Nota: opcional',
+        '• Concepto: ej.: supermercado, nafta, sueldo. Si es una cuota: mercado crédito cuota 2 de 12',
+        '• Nota: opcional. Si ponés una fecha, va como fecha',
         '• Fecha: opcional (si no va: hoy). Ej.: ayer o 16/11',
         'Ejemplo: gasté 1.500 - comida - almuerzo con Juan - ayer',
         '_También sirve: gasto, pagué_',
@@ -175,7 +201,7 @@ describe('mensaje de formato', () => {
 
   it('muestra la palabra clave que se usó y las demás como alternativa', () => {
     const help = commandHelp(finanzas, gasto, 'pagué');
-    expect(help.split('\n')[1]).toBe('pagué monto - categoría - nota - fecha');
+    expect(help.split('\n')[1]).toBe('pagué monto - concepto - nota - fecha');
     expect(help).toContain('_También sirve: gasté, gasto_');
   });
 

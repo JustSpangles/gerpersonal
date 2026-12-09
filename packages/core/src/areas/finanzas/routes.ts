@@ -1,5 +1,8 @@
 import type {
   CategoriasResponse,
+  ColoresResponse,
+  ColorInput,
+  CuotasResponse,
   FiltrosMovimientos,
   MovimientoInput,
   MovimientoResponse,
@@ -14,8 +17,11 @@ import {
   deleteMovimiento,
   getMovimiento,
   getResumen,
+  setColor,
   listCategorias,
+  listColores,
   listMovimientos,
+  listPlanesCuotas,
   updateMovimiento,
 } from './service.ts';
 
@@ -53,6 +59,11 @@ export default defineAreaRoutes(async (app, { db, media }) => {
     removeWithAttachments(db, media, () => deleteMovimiento(db, request.params.code));
     return reply.code(204).send();
   });
+
+  app.get('/cuotas', async (): Promise<CuotasResponse> => listPlanesCuotas(db));
+
+  app.get('/colores', async (): Promise<ColoresResponse> => listColores(db));
+  app.put<{ Body: ColorInput }>('/colores', async (request): Promise<ColoresResponse> => setColor(db, request.body));
 
   app.get<{ Querystring: { tipo?: TipoMovimiento } }>(
     '/categorias',

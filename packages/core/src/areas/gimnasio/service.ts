@@ -97,13 +97,14 @@ interface EjercicioRow {
   id: number;
   code: string;
   ejercicio: string;
+  dificultad: number | null;
   fecha: string;
   nota: string | null;
   created_at: string;
   updated_at: string;
 }
 
-const EJERCICIO_COLUMNS = 'id, code, ejercicio, fecha, nota, created_at, updated_at';
+const EJERCICIO_COLUMNS = 'id, code, ejercicio, dificultad, fecha, nota, created_at, updated_at';
 
 /** Orden de las series para los récords: más peso, más repeticiones y, si empatan, la primera vez. */
 const RECORD_ORDER = 'COALESCE(s.peso, -1) DESC, s.repeticiones DESC, e.fecha ASC, e.id ASC';
@@ -122,6 +123,7 @@ function toEjercicio(row: EjercicioRow, detalle: Serie[]): Ejercicio {
     series: detalle.map((serie) => serie.repeticiones).join('/'),
     peso: pesoCanonico(detalle),
     detalle,
+    dificultad: row.dificultad,
     fecha: row.fecha,
     nota: row.nota,
     createdAt: row.created_at,
@@ -243,10 +245,18 @@ export function createEjercicio(
     const anterior = recordDe(db, nombre);
     const row = db
       .prepare(
-        `INSERT INTO gimnasio_ejercicios (code, ejercicio, fecha, nota, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?) RETURNING ${EJERCICIO_COLUMNS}`,
+        `INSERT INTO gimnasio_ejercicios (code, ejercicio, dificultad, fecha, nota, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING ${EJERCICIO_COLUMNS}`,
       )
-      .get(nextCode(db, PREFIX), nombre, values.fecha!, values.nota ?? null, timestamp, timestamp) as unknown as EjercicioRow;
+      .get(
+        nextCode(db, PREFIX),
+        nombre,
+        values.dificultad ?? null,
+        values.fecha!,
+        values.nota ?? null,
+        timestamp,
+        timestamp,
+      ) as unknown as EjercicioRow;
     insertSeries(db, row.id, detalle);
 
     const ejercicio = toEjercicio(row, detalle);
@@ -305,7 +315,7 @@ export function updateEjercicio(db: Db, code: string, patch: Partial<EjercicioIn
   }
   if (typeof values.ejercicio === 'string') values.ejercicio = resolveNombre(db, values.ejercicio, row.code);
 
-  const keys = ['ejercicio', 'fecha', 'nota'].filter((key) => values[key] !== undefined);
+  const keys = ['ejercicio', 'dificultad', 'fecha', 'nota'].filter((key) => values[key] !== undefined);
   if (keys.length === 0 && !detalle) return current;
 
   return transaction(db, () => {

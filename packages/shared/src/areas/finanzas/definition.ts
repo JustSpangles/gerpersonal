@@ -7,7 +7,7 @@ export default defineArea({
   prefix: 'F',
   emoji: '💰',
   order: 1,
-  description: 'Ingresos y egresos: monto, tipo, categoría, fecha y nota. Saldo mensual, gastos por categoría y evolución.',
+  description: 'Ingresos y egresos: monto, tipo, concepto, fecha, nota y cuotas. Saldo mensual, gastos por concepto, evolución y cuotas pendientes.',
   // Los dos comandos comparten los campos; solo cambia el tipo, que lo pone la palabra clave.
   commands: [
     {

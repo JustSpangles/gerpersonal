@@ -1,6 +1,6 @@
-import { tokens, type Tokens } from './tokens.ts';
+import { palettes, tokens, type Tokens } from './tokens.ts';
 
-export { tokens };
+export { palettes, tokens };
 
 const kebab = (name: string) => name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 

@@ -1,5 +1,6 @@
 import { relative } from 'node:path';
 import { afterAll, expect, it } from 'vitest';
+import { listEventos } from '../areas/calendario/service.ts';
 import { listMovimientos } from '../areas/finanzas/service.ts';
 import { listEjercicios, listPesos, listProgreso } from '../areas/gimnasio/service.ts';
 import { listAttachments } from '../records/service.ts';
@@ -93,6 +94,16 @@ it('conversación de ejemplo (ver conversacion-ejemplo.md)', async () => {
   await send('gasté 300 - café');
   await send('ver F2');
 
+  section('La fecha en el lugar de la nota, y las cuotas');
+  await send('gasté 1.200 - kiosco - ayer');
+  await send('gasté 25.000 - mercado crédito cuota 1 de 3');
+  await send('gasté 25.000 - Mercado Credito cuota 2');
+  await send('gasté 25.000 - mercado crédito cuota 3 - última!');
+  await send('gasté 40.000 - celular cuota 4');
+  await send('editar F10 cuota - 4 de 12');
+  await send('ver F8');
+  await send('gasté 100 - cuota 2');
+
   section('Gimnasio');
   await send('hice');
   await send('hice press banca - 3x10 - 60');
@@ -103,6 +114,18 @@ it('conversación de ejemplo (ver conversacion-ejemplo.md)', async () => {
   await send('progreso perfil');
   await send('progreso perfil', { photo: JPG });
   await send('ver G2');
+  await send('hice sentadilla - 3x8 - 80 - 9 - la última no salió - ayer');
+  await send('hice dominadas - 3x8 - - 7');
+
+  section('Calendario');
+  await send('agendar');
+  await send('agendar - 19/12 - 21:30 - cenar con papá - acordate de comprar papas');
+  await send('7');
+  await send('agendar 24/12 - comprar regalos');
+  await send('no');
+  await send('agendar 31/12 - 23:00 - brindis');
+  await send('gasté 500 - kiosco');
+  await send('ver E1');
 
   section('Otras cosas');
   await send('hola!');
@@ -110,9 +133,28 @@ it('conversación de ejemplo (ver conversacion-ejemplo.md)', async () => {
   await send('ayuda', { from: OTRO }, 'Otro número');
 
   // Lo que quedó guardado, por si el texto engaña.
-  expect(listMovimientos(t.ctx.db).map((m) => m.code).sort()).toEqual(['F1', 'F3', 'F4', 'F5']);
+  expect(listMovimientos(t.ctx.db).map((m) => m.code).sort()).toEqual(['F1', 'F10', 'F11', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9']);
+  expect(listEventos(t.ctx.db).map((e) => [e.code, e.fecha, e.hora, e.titulo, e.mensaje, e.aviso])).toEqual([
+    ['E1', '2026-12-19', '21:30', 'cenar con papá', 'acordate de comprar papas', '7'],
+    ['E2', '2026-12-24', null, 'comprar regalos', null, 'no'],
+    ['E3', '2026-12-31', '23:00', 'brindis', null, 'no'],
+  ]);
+  const porCodigo = new Map(listMovimientos(t.ctx.db).map((m) => [m.code, m]));
+  expect(porCodigo.get('F6')).toMatchObject({ categoria: 'kiosco', nota: null, fecha: '2026-11-18' });
+  expect(['F7', 'F8', 'F9', 'F10'].map((code) => porCodigo.get(code)).map((m) => [m?.categoria, m?.cuota, m?.cuotas])).toEqual([
+    ['mercado crédito', 1, 3],
+    ['mercado crédito', 2, 3],
+    ['mercado crédito', 3, 3],
+    ['celular', 4, 12],
+  ]);
   expect(['F1', 'F3', 'F4'].map((code) => listAttachments(t.ctx.db, code).length)).toEqual([1, 1, 1]);
-  expect(listEjercicios(t.ctx.db).map((e) => e.code)).toEqual(['G3', 'G2', 'G1']);
+  expect(listEjercicios(t.ctx.db).map((e) => [e.code, e.dificultad, e.nota])).toEqual([
+    ['G7', 7, null],
+    ['G3', null, null],
+    ['G2', null, null],
+    ['G1', null, null],
+    ['G6', 9, 'la última no salió'],
+  ]);
   expect(listPesos(t.ctx.db).map((p) => p.code)).toEqual(['G4']);
   expect(listProgreso(t.ctx.db).map((p) => [p.code, p.fotos.length])).toEqual([['G5', 1]]);
   expect(t.errors).toEqual([]);

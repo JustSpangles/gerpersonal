@@ -14,7 +14,7 @@ import {
   type FieldDefinition,
 } from '@ger/shared';
 import type { Db } from '../db/database.ts';
-import type { RecordsRegistry, RecordView } from '../records/areaRecords.ts';
+import type { FollowUp, RecordsRegistry, RecordView } from '../records/areaRecords.ts';
 import { NotFoundError, ValidationError } from '../records/errors.ts';
 import { PHOTO_TYPES, type MediaStore } from '../records/media.ts';
 import {
@@ -55,9 +55,12 @@ export interface BotDeps {
   onError?: (error: unknown, message: IncomingMessage) => void;
   /** Cuánto espera el `sí` de un `borrar`. Por defecto, 5 minutos. */
   confirmTimeoutMs?: number;
+  /** Cuánto espera la respuesta a una pregunta de seguimiento (el aviso de `agendar`). Por defecto, 30 minutos. */
+  questionTimeoutMs?: number;
 }
 
 const CONFIRM_TIMEOUT_MS = 5 * 60 * 1000;
+const QUESTION_TIMEOUT_MS = 30 * 60 * 1000;
 
 type GlobalCommand = 'ayuda' | 'ver' | 'editar' | 'borrar';
 
@@ -100,6 +103,9 @@ export function createBot(deps: BotDeps): Bot {
   const ex = msg.examplesFrom(deps.areas);
   /** `borrar` que espera el `sí`, por número. */
   const pending = new Map<string, { code: string; until: number }>();
+  /** Pregunta de seguimiento que espera respuesta, por número (ver `FollowUp`). */
+  const questions = new Map<string, { code: string; followUp: FollowUp; until: number }>();
+  const questionTimeoutMs = deps.questionTimeoutMs ?? QUESTION_TIMEOUT_MS;
 
   // --- Comandos de las áreas ---------------------------------------------------
 
@@ -107,7 +113,7 @@ export function createBot(deps: BotDeps): Bot {
    * @param withPhoto viene como pie de una foto: así un comando sin campos
    * obligatorios (`progreso`) se crea aunque no tenga nada más escrito.
    */
-  function runCommand(match: CommandMatch, withPhoto = false): { reply: string; created?: FoundRecord } {
+  function runCommand(match: CommandMatch, withPhoto = false): { reply: string; created?: FoundRecord; followUp?: FollowUp } {
     const format = commandHelp(match.area, match.command, match.keyword);
     if (match.args === '' && !withPhoto) return { reply: format };
     if (match.command.requiresPhoto && !withPhoto) return { reply: `${msg.needsPhoto(match.keyword)}\n\n${format}` };
@@ -126,7 +132,9 @@ export function createBot(deps: BotDeps): Bot {
     if (!parsed.ok) return { reply: problem(parsed.errors) };
     try {
       const created = createRecord(ctx, match.area.id, match.command.id, parsed.values, at);
-      return { reply: msg.saved(created), created };
+      const followUp = created.record.followUp;
+      if (!followUp) return { reply: msg.saved(created), created };
+      return { reply: `${msg.saved(created)}\n\n${followUp.question}`, created, followUp };
     } catch (error) {
       if (error instanceof ValidationError) return { reply: problem(error.fields) };
       throw error;
@@ -268,11 +276,41 @@ export function createBot(deps: BotDeps): Bot {
     }
 
     const command = matchCommand(body);
-    if (command) return [text(runCommand(command).reply)];
+    if (command) {
+      const result = runCommand(command);
+      if (result.created && result.followUp) {
+        questions.set(from, { code: result.created.record.code, followUp: result.followUp, until: now().getTime() + questionTimeoutMs });
+      }
+      return [text(result.reply)];
+    }
     return [text(msg.notUnderstood(body))];
   }
 
+  /** La respuesta a una pregunta de seguimiento, o `null` si lo que escribieron no es una de las respuestas. */
+  function answerQuestion(waiting: { code: string; followUp: FollowUp }, message: IncomingMessage): string | null {
+    if (message.photo || message.photoFailed) return null;
+    const said = normalizeText(message.text).replace(/[.!¡?¿]+/g, '').trim();
+    const answer = waiting.followUp.answers.find((a) => a.words.some((word) => normalizeText(word) === said));
+    if (!answer) return null;
+    try {
+      updateRecord(ctx, waiting.code, answer.patch, now());
+    } catch (error) {
+      if (error instanceof NotFoundError) return msg.notFound(waiting.code);
+      throw error;
+    }
+    return `${answer.emoji} ${waiting.code}: ${answer.reply}`;
+  }
+
   function route(from: string, message: IncomingMessage): OutgoingMessage[] {
+    // Una pregunta de seguimiento: si contestan una de las respuestas, se completa el registro.
+    // Cualquier otra cosa la deja como estaba y se procesa como un mensaje más.
+    const question = questions.get(from);
+    questions.delete(from);
+    if (question && now().getTime() <= question.until) {
+      const reply = answerQuestion(question, message);
+      if (reply) return [text(reply)];
+    }
+
     const answer = yesOrNo(message);
     const waiting = pending.get(from);
     pending.delete(from);

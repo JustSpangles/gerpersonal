@@ -1,6 +1,7 @@
 import {
   createCommandMatcher,
   fieldLabel,
+  formatFieldSummary,
   formatFieldValue,
   isNullable,
   splitFields,
@@ -40,7 +41,7 @@ const fieldNames = (record: RecordView) => joinAnd(record.fields.map((field) => 
 /** Los valores del registro en una línea: `Gasto · $ 1.500 · Comida · 18/11`. */
 export function summary(record: RecordView): string {
   return record.fields
-    .map((field) => formatFieldValue(field, record.values[field.key]))
+    .map((field) => formatFieldSummary(field, record.values[field.key]))
     .filter((text) => text !== '')
     .join(' · ');
 }

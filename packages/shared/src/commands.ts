@@ -103,7 +103,8 @@ export type CommandArgsResult = { ok: true; values: FieldValues } | { ok: false;
  */
 export function parseCommandArgs(command: CommandDefinition, args: string, now: Date = new Date()): CommandArgsResult {
   const fields = writtenFields(command);
-  const parts = splitFields(args);
+  // Un guion pegado a la palabra clave (`agendar - 19/12 - …`) no es un campo vacío: se ignora.
+  const parts = splitFields(args.replace(/^\s*[-–—](?=\s)/, ''));
   if (parts.length > fields.length) {
     return {
       ok: false,
@@ -113,17 +114,43 @@ export function parseCommandArgs(command: CommandDefinition, args: string, now: 
 
   const values: FieldValues = { ...command.fixed };
   const errors: Record<string, string> = {};
+  let next = 0; // la próxima parte escrita sin usar
+  let skipped: { key: string; error: string } | undefined;
   fields.forEach((field, i) => {
-    const part = parts[i];
+    const part = parts[next];
     if (part === undefined) {
       if (isRequired(field)) errors[field.key] = 'falta';
       return;
     }
+    // Lo último que se escribió le sirve al campo siguiente (`1500 - super - ayer`):
+    // este queda vacío y eso va al siguiente.
+    const following = fields[i + 1];
+    const isLast = next === parts.length - 1;
+    if (field.skipIfNextFits && following && isLast && part !== '' && parseFieldValue(following, part, now).ok) return;
+
     const result = parseFieldValue(field, part, now);
-    if (result.ok) values[field.key] = result.value;
-    else errors[field.key] = result.error;
+    if (result.ok) {
+      values[field.key] = result.value;
+      next++;
+    } else if (field.skippable && following && part !== '' && !looksLikeItsType(field, part)) {
+      // No es de este campo (`me costó` en el lugar de la dificultad): queda vacío y eso pasa al siguiente.
+      skipped ??= { key: field.key, error: result.error };
+    } else {
+      errors[field.key] = result.error;
+      next++;
+    }
   });
+  if (next < parts.length && Object.keys(errors).length === 0) {
+    // Sobró algo por haber salteado un campo: lo que estaba en su lugar sí era para él.
+    errors[skipped?.key ?? '_'] =
+      skipped?.error ?? `sobran campos: escribiste ${parts.length} y lleva hasta ${fields.length}, separados por « - »`;
+  }
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, values };
+}
+
+/** Un número es de un campo numérico aunque esté fuera de rango: ahí el error se avisa, no se saltea. */
+function looksLikeItsType(field: FieldDefinition, text: string): boolean {
+  return (field.type === 'int' || field.type === 'number') && /^-?\d+(?:[.,]\d+)?$/.test(text.trim());
 }
 
 // --- Mensaje de formato ---------------------------------------------------------
@@ -175,7 +202,19 @@ function typeHint(field: FieldDefinition): string | undefined {
   }
 }
 
-function fieldHelp(field: FieldDefinition): string {
+/** Qué es lo escrito, para explicar un campo que le cede su lugar al siguiente: `una fecha`. */
+const TYPE_NOUN: Record<FieldDefinition['type'], string> = {
+  date: 'una fecha',
+  time: 'una hora',
+  money: 'un monto',
+  number: 'un número',
+  int: 'un número',
+  list: 'una lista de números',
+  enum: 'una de las opciones',
+  text: 'texto',
+};
+
+function fieldHelp(field: FieldDefinition, nextField: FieldDefinition | undefined): string {
   const parts: string[] = [];
   if (!isRequired(field)) {
     const value = defaultText(field);
@@ -183,6 +222,9 @@ function fieldHelp(field: FieldDefinition): string {
   }
   const hint = field.hint ?? typeHint(field);
   if (hint) parts.push(hint);
+  if (field.skipIfNextFits && nextField) {
+    parts.push(`Si ponés ${TYPE_NOUN[nextField.type]}, va como ${fieldLabel(nextField).toLowerCase()}`);
+  }
   const detail = parts.map((part, i) => (i === 0 ? lowerFirst(part) : upperFirst(part))).join('. ');
   return `• ${fieldLabel(field)}${detail ? `: ${detail}` : ''}`;
 }
@@ -198,7 +240,7 @@ export function commandHelp(area: AreaDefinition, command: CommandDefinition, ke
   return [
     `${area.emoji} *${command.description}*`,
     [keyword, fields.map((field) => fieldLabel(field).toLowerCase()).join(' - ')].filter(Boolean).join(' '),
-    ...fields.map(fieldHelp),
+    ...fields.map((field, i) => fieldHelp(field, fields[i + 1])),
     ...(command.requiresPhoto ? ['📷 Va como pie de una foto.'] : []),
     `Ejemplo: ${command.example}`,
     ...(others.length > 0 ? [`_También sirve: ${others.join(', ')}_`] : []),

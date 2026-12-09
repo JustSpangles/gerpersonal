@@ -11,13 +11,23 @@ import {
   parseCode,
   todayISO,
   validateValues,
+  type FieldValue,
   type FieldValues,
 } from '@ger/shared';
 import finanzas from '@ger/shared/areas/finanzas/definition.ts';
 import {
-  CAMPOS_MOVIMIENTO,
+  CAMPOS_REGISTRO_MOVIMIENTO,
   TIPOS_MOVIMIENTO,
+  claveConcepto,
+  extraerCuota,
+  isColorValido,
+  parseCuota,
+  type ColoresResponse,
+  type ColorInput,
+  type Cuota,
+  type CuotasResponse,
   type FiltrosMovimientos,
+  type PlanCuotas,
   type Movimiento,
   type MovimientoInput,
   type ResumenFinanzas,
@@ -40,7 +50,7 @@ import { NotFoundError, ValidationError } from '../../records/errors.ts';
  */
 
 const PREFIX = finanzas.prefix;
-const LABELS = Object.fromEntries(CAMPOS_MOVIMIENTO.map((field) => [field.key, fieldLabel(field)]));
+const LABELS = Object.fromEntries(CAMPOS_REGISTRO_MOVIMIENTO.map((field) => [field.key, fieldLabel(field)]));
 
 interface Row {
   code: string;
@@ -49,11 +59,13 @@ interface Row {
   categoria: string;
   nota: string | null;
   fecha: string;
+  cuota: number | null;
+  cuotas: number | null;
   created_at: string;
   updated_at: string;
 }
 
-const COLUMNS = 'code, tipo, monto, categoria, nota, fecha, created_at, updated_at';
+const COLUMNS = 'code, tipo, monto, categoria, nota, fecha, cuota, cuotas, created_at, updated_at';
 
 function toMovimiento(row: Row): Movimiento {
   return {
@@ -63,13 +75,15 @@ function toMovimiento(row: Row): Movimiento {
     categoria: row.categoria,
     nota: row.nota,
     fecha: row.fecha,
+    cuota: row.cuota,
+    cuotas: row.cuotas,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
 
 function validate(input: unknown, mode: 'create' | 'update'): FieldValues {
-  const result = validateValues(CAMPOS_MOVIMIENTO, input, mode);
+  const result = validateValues(CAMPOS_REGISTRO_MOVIMIENTO, input, mode);
   if (!result.ok) throw new ValidationError(result.errors, LABELS);
   return result.values;
 }
@@ -92,26 +106,71 @@ function resolveCategoria(db: Db, categoria: string, exceptCode?: string): strin
   return rows.find((row) => normalizeText(row.categoria) === wanted)?.categoria ?? categoria.replace(/\s+/g, ' ');
 }
 
+// --- Cuotas -----------------------------------------------------------------------
+
+/** Valida lo escrito como cuota (`2 de 12`); el error va al campo donde se escribió. */
+function leerCuota(texto: string, campo: 'cuota' | 'categoria'): Cuota {
+  const parsed = parseCuota(texto);
+  if (!parsed.ok) throw new ValidationError({ [campo]: parsed.error }, LABELS);
+  return parsed.value;
+}
+
+/**
+ * Separa la cuota escrita al final del concepto (`mercado crédito cuota 2`).
+ * Si además vino el campo `cuota`, gana el campo.
+ */
+function separarConcepto(texto: string, campoCuota: FieldValue | undefined): { concepto: string; cuota: Cuota | null } {
+  const { concepto, cuota: alFinal } = extraerCuota(texto);
+  if (concepto === '') {
+    throw new ValidationError({ categoria: 'falta el concepto antes de «cuota»: por ejemplo, mercado crédito cuota 2' }, LABELS);
+  }
+  if (typeof campoCuota === 'string') return { concepto, cuota: leerCuota(campoCuota, 'cuota') };
+  return { concepto, cuota: alFinal === null ? null : leerCuota(alFinal, 'categoria') };
+}
+
+/**
+ * Si la cuota no dice de cuántas es, el total sale de la cuota anterior del
+ * mismo plan (mismo concepto y tipo). Una cuota 1 empieza un plan nuevo.
+ */
+function totalDelPlan(db: Db, tipo: string, categoria: string, cuota: number, exceptCode = ''): number | null {
+  if (cuota === 1) return null;
+  const row = db
+    .prepare(
+      `SELECT cuotas FROM finanzas_movimientos
+       WHERE tipo = ? AND categoria = ? AND cuota IS NOT NULL AND cuota < ? AND code <> ?
+       ORDER BY fecha DESC, id DESC LIMIT 1`,
+    )
+    .get(tipo, categoria, cuota, exceptCode) as { cuotas: number | null } | undefined;
+  return row?.cuotas != null && cuota <= row.cuotas ? row.cuotas : null;
+}
+
 // --- Registros -----------------------------------------------------------------
 
 export function createMovimiento(db: Db, input: MovimientoInput, now: Date = new Date()): Movimiento {
-  const values = applyDefaults(CAMPOS_MOVIMIENTO, validate(input, 'create'), now);
+  const values = applyDefaults(CAMPOS_REGISTRO_MOVIMIENTO, validate(input, 'create'), now);
+  // Antes de la transacción: un error en los datos no gasta un código.
+  const { concepto, cuota } = separarConcepto(String(values.categoria), values.cuota ?? undefined);
   const timestamp = now.toISOString();
 
   return transaction(db, () => {
+    const categoria = resolveCategoria(db, concepto);
+    const tipo = String(values.tipo);
+    const total = cuota ? (cuota.cuotas ?? totalDelPlan(db, tipo, categoria, cuota.cuota)) : null;
     const code = nextCode(db, PREFIX);
     const row = db
       .prepare(
-        `INSERT INTO finanzas_movimientos (code, tipo, monto, categoria, nota, fecha, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING ${COLUMNS}`,
+        `INSERT INTO finanzas_movimientos (code, tipo, monto, categoria, nota, fecha, cuota, cuotas, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ${COLUMNS}`,
       )
       .get(
         code,
-        values.tipo!,
+        tipo,
         values.monto!,
-        resolveCategoria(db, String(values.categoria)),
+        categoria,
         values.nota ?? null,
         values.fecha!,
+        cuota?.cuota ?? null,
+        total,
         timestamp,
         timestamp,
       ) as unknown as Row;
@@ -172,13 +231,38 @@ export function listMovimientos(db: Db, filtros: FiltrosMovimientos = {}): Movim
   return rows.map(toMovimiento);
 }
 
-/** Cambia uno o más campos. Lo que no viene queda como estaba. */
+/**
+ * Cambia uno o más campos. Lo que no viene queda como estaba.
+ * `cuota` vacía (`null`) saca la cuota; un concepto con `cuota N` al final también la cambia.
+ */
 export function updateMovimiento(db: Db, code: string, patch: Partial<MovimientoInput>, now: Date = new Date()): Movimiento {
   const values = validate(patch, 'update');
   const current = getMovimiento(db, code);
-  if (typeof values.categoria === 'string') values.categoria = resolveCategoria(db, values.categoria, current.code);
 
-  const keys = Object.keys(values).filter((key) => values[key] !== undefined);
+  const sets: Record<string, string | number | null> = {};
+  for (const key of ['tipo', 'monto', 'nota', 'fecha'] as const) {
+    if (values[key] !== undefined) sets[key] = values[key];
+  }
+  // undefined = la cuota no cambia; null = se saca.
+  let cuota: Cuota | null | undefined;
+  let categoria = current.categoria;
+  if (typeof values.categoria === 'string') {
+    const separado = separarConcepto(values.categoria, values.cuota ?? undefined);
+    categoria = sets.categoria = resolveCategoria(db, separado.concepto, current.code);
+    if (separado.cuota !== null) cuota = separado.cuota;
+  }
+  if (values.cuota !== undefined) cuota = values.cuota === null ? null : leerCuota(String(values.cuota), 'cuota');
+  if (cuota !== undefined) {
+    sets.cuota = cuota?.cuota ?? null;
+    // Sin total escrito: se queda el que tenía (si sigue sirviendo) o el del plan.
+    const tipo = String(sets.tipo ?? current.tipo);
+    sets.cuotas = cuota
+      ? (cuota.cuotas ??
+        (current.cuotas !== null && cuota.cuota <= current.cuotas ? current.cuotas : totalDelPlan(db, tipo, categoria, cuota.cuota, current.code)))
+      : null;
+  }
+
+  const keys = Object.keys(sets);
   if (keys.length === 0) return current;
 
   const row = db
@@ -186,7 +270,7 @@ export function updateMovimiento(db: Db, code: string, patch: Partial<Movimiento
       `UPDATE finanzas_movimientos SET ${keys.map((key) => `${key} = ?`).join(', ')}, updated_at = ?
        WHERE code = ? RETURNING ${COLUMNS}`,
     )
-    .get(...keys.map((key) => values[key] ?? null), now.toISOString(), current.code) as unknown as Row;
+    .get(...keys.map((key) => sets[key] ?? null), now.toISOString(), current.code) as unknown as Row;
   return toMovimiento(row);
 }
 
@@ -283,3 +367,128 @@ export function getResumen(db: Db, opciones: OpcionesResumen = {}, now: Date = n
     meses,
   };
 }
+
+// --- Planes de cuotas -------------------------------------------------------------
+
+/** El mismo día del mes siguiente (o el último, si ese mes es más corto): 31/01 → 28/02. */
+function unMesDespues(fecha: string): string {
+  const mes = addMonths(monthOf(fecha), 1);
+  const ultimoDia = monthRange(mes).hasta;
+  const dia = fecha.slice(8, 10);
+  return dia > ultimoDia.slice(8, 10) ? ultimoDia : `${mes}-${dia}`;
+}
+
+function armarPlan(rows: readonly Row[]): PlanCuotas {
+  const masNueva = rows.at(-1)!;
+  const ultima = Math.max(...rows.map((row) => row.cuota!));
+  const total = rows.findLast((row) => row.cuotas !== null)?.cuotas ?? null;
+  const terminado = total !== null && ultima >= total;
+  const faltan = total === null ? null : Math.max(total - ultima, 0);
+  return {
+    tipo: masNueva.tipo,
+    concepto: masNueva.categoria,
+    ultima,
+    total,
+    anotadas: new Set(rows.map((row) => row.cuota)).size,
+    montoCuota: masNueva.monto,
+    pagado: rows.reduce((sum, row) => sum + row.monto, 0),
+    faltan,
+    falta: faltan === null ? null : faltan * masNueva.monto,
+    fechaUltima: masNueva.fecha,
+    proxima: terminado ? null : unMesDespues(masNueva.fecha),
+    terminado,
+    movimientos: rows.map((row) => row.code),
+  };
+}
+
+function todosLosPlanes(db: Db): PlanCuotas[] {
+  const rows = db
+    .prepare(`SELECT ${COLUMNS} FROM finanzas_movimientos WHERE cuota IS NOT NULL ORDER BY tipo, categoria, fecha, id`)
+    .all() as unknown as Row[];
+  const planes: PlanCuotas[] = [];
+  let actual: Row[] = [];
+  for (const row of rows) {
+    const mismoPlan = actual.length > 0 && actual[0]!.tipo === row.tipo && actual[0]!.categoria === row.categoria;
+    // Otra cuota 1 del mismo concepto es un plan nuevo (p. ej. otro préstamo después de terminar el primero).
+    if (actual.length > 0 && (!mismoPlan || row.cuota === 1)) {
+      planes.push(armarPlan(actual));
+      actual = [];
+    }
+    actual.push(row);
+  }
+  if (actual.length > 0) planes.push(armarPlan(actual));
+  return planes;
+}
+
+/**
+ * Los planes de cuotas: los que siguen (por fecha de la próxima cuota) y
+ * los terminados (del más reciente al más viejo).
+ */
+export function listPlanesCuotas(db: Db): CuotasResponse {
+  const planes = todosLosPlanes(db);
+  return {
+    activos: planes.filter((plan) => !plan.terminado).sort((a, b) => a.proxima!.localeCompare(b.proxima!)),
+    terminados: planes.filter((plan) => plan.terminado).sort((a, b) => b.fechaUltima.localeCompare(a.fechaUltima)),
+  };
+}
+
+/** El plan de cuotas al que pertenece un movimiento, o `null` si no es una cuota. */
+export function planDeMovimiento(db: Db, code: string): PlanCuotas | null {
+  const normalized = normalizeCode(code);
+  return (normalized && todosLosPlanes(db).find((plan) => plan.movimientos.includes(normalized))) || null;
+}
+
+// --- Colores de los conceptos -------------------------------------------------------
+
+/** Los colores elegidos a mano, por clave del concepto. Los que no están usan el automático. */
+export function listColores(db: Db): ColoresResponse {
+  const rows = db.prepare('SELECT clave, color FROM finanzas_colores ORDER BY clave').all() as { clave: string; color: string }[];
+  const orden = db.prepare('SELECT categoria FROM finanzas_movimientos GROUP BY categoria ORDER BY MIN(id)').all() as { categoria: string }[];
+  return { colores: Object.fromEntries(rows.map((row) => [row.clave, row.color])), orden: orden.map((row) => row.categoria) };
+}
+
+const colorSchema = z.strictObject({
+  concepto: z.string({ error: 'falta' }).trim().min(1, 'falta'),
+  color: z
+    .string({ error: 'tiene que ser un color #rrggbb' })
+    .transform((color) => color.toLowerCase())
+    .refine(isColorValido, 'tiene que ser un color #rrggbb')
+    .nullable(),
+});
+
+/** Elige el color de un concepto (`null` vuelve al automático). Devuelve todos los colores. */
+export function setColor(db: Db, input: ColorInput): ColoresResponse {
+  const parsed = colorSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new ValidationError(Object.fromEntries(parsed.error.issues.map((issue) => [String(issue.path[0] ?? '_'), issue.message])));
+  }
+  const clave = claveConcepto(parsed.data.concepto);
+  if (parsed.data.color === null) db.prepare('DELETE FROM finanzas_colores WHERE clave = ?').run(clave);
+  else {
+    db.prepare('INSERT INTO finanzas_colores (clave, color) VALUES (?, ?) ON CONFLICT (clave) DO UPDATE SET color = excluded.color').run(
+      clave,
+      parsed.data.color,
+    );
+  }
+  return listColores(db);
+}
+
+// --- Para el Calendario --------------------------------------------------------------
+
+/** El plan de cuotas en curso de un concepto (sin importar mayúsculas ni tildes), o `null`. */
+export function planActivo(db: Db, tipo: TipoMovimiento, concepto: string): PlanCuotas | null {
+  const clave = claveConcepto(concepto);
+  return listPlanesCuotas(db).activos.find((plan) => plan.tipo === tipo && claveConcepto(plan.concepto) === clave) ?? null;
+}
+
+/**
+ * Si ya se anotó la cuota N de un concepto, desde una fecha (así no se
+ * confunde con la misma cuota de un plan viejo del mismo concepto).
+ */
+export function cuotaAnotada(db: Db, cuota: { tipo: TipoMovimiento; concepto: string; numero: number; desde: string }): boolean {
+  const row = db
+    .prepare('SELECT 1 FROM finanzas_movimientos WHERE tipo = ? AND categoria = ? AND cuota = ? AND fecha >= ? LIMIT 1')
+    .get(cuota.tipo, cuota.concepto, cuota.numero, cuota.desde);
+  return row !== undefined;
+}
+

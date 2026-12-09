@@ -106,6 +106,8 @@ export function createWhatsAppTransport(options: WhatsAppTransportOptions): BotT
   const sent = new RecentMap<string, proto.IMessage | undefined>(500);
   /** Mensajes ya pasados al bot (WhatsApp a veces manda uno dos veces). */
   const seen = new RecentMap<string, true>(1_000);
+  /** Último chat de cada número (con número o con LID): ahí van los avisos. */
+  const chats = new Map<string, string>();
 
   let socket: WhatsAppSocket | undefined;
   let stopped = false;
@@ -208,7 +210,10 @@ export function createWhatsAppTransport(options: WhatsAppTransportOptions): BotT
       seen.set(id, true);
     }
     const converted = await toIncomingMessage(message, contextFor(s));
-    if ('message' in converted) return void deliver(converted.message);
+    if ('message' in converted) {
+      chats.set(normalizePhone(converted.message.from), converted.message.chat);
+      return void deliver(converted.message);
+    }
     if (converted.warn) log(`ignoré un mensaje: ${converted.ignored}.`);
     else logger.debug({ id }, `ignorado: ${converted.ignored}`);
   }
@@ -233,6 +238,14 @@ export function createWhatsAppTransport(options: WhatsAppTransportOptions): BotT
     async send(to, reply) {
       if (!socket) throw new Error('WhatsApp no está conectado: no pude mandar la respuesta.');
       const result = await socket.sendMessage(to.chat, await outgoingContent(reply));
+      if (result?.key.id) sent.set(result.key.id, result.message ?? undefined);
+    },
+
+    async notify(number, reply) {
+      if (!socket) throw new Error('WhatsApp no está conectado: no pude mandar el aviso.');
+      const phone = normalizePhone(number);
+      // Al chat donde escribió Ger (puede ser con su LID); si todavía no escribió, a su número.
+      const result = await socket.sendMessage(chats.get(phone) ?? `${phone}@s.whatsapp.net`, await outgoingContent(reply));
       if (result?.key.id) sent.set(result.key.id, result.message ?? undefined);
     },
 

@@ -216,6 +216,9 @@ export function EjerciciosTab({ query, setQuery }: EjerciciosTabProps) {
                 <th scope="col">Ejercicio</th>
                 <th scope="col">Series</th>
                 <th scope="col">Peso</th>
+                <th scope="col" title="Cómo lo sentiste, del 1 al 10 (10 = lo más difícil)">
+                  Dificultad
+                </th>
                 <th scope="col">Nota</th>
                 <th scope="col">
                   <span className={styles.hidden}>Acciones</span>
@@ -225,7 +228,7 @@ export function EjerciciosTab({ query, setQuery }: EjerciciosTabProps) {
             {dias.map((dia) => (
               <tbody key={dia.fecha}>
                 <tr className={styles.dayRow}>
-                  <th scope="rowgroup" colSpan={6}>
+                  <th scope="rowgroup" colSpan={7}>
                     {diaLargo(dia.fecha)}
                   </th>
                 </tr>
@@ -235,6 +238,14 @@ export function EjerciciosTab({ query, setQuery }: EjerciciosTabProps) {
                     <td>{e.ejercicio}</td>
                     <td className={styles.strong}>{formatFieldValue(campo('series'), e.series)}</td>
                     <td>{e.peso ? formatFieldValue(campo('peso'), e.peso) : <span className={styles.muted}>con el cuerpo</span>}</td>
+                    <td>
+                      {e.dificultad !== null && (
+                        <span className={styles.difficulty} title={`Dificultad ${e.dificultad} de 10`}>
+                          {e.dificultad}
+                          <span className={styles.muted}>/10</span>
+                        </span>
+                      )}
+                    </td>
                     <td className={styles.note}>{e.nota}</td>
                     <td className={styles.actions}>
                       <Button variant="ghost" size="sm" onClick={() => setEditor({ mode: 'update', ejercicio: e })} aria-label={`Editar ${e.code}`}>

@@ -20,6 +20,28 @@ export interface RecordView {
   values: FieldValues;
   /** Un aviso que va debajo de la confirmación del bot (p. ej. un récord nuevo en Gimnasio). */
   notice?: string;
+  /** Una pregunta que el bot hace después de crearlo y cuya respuesta lo completa (p. ej. el aviso de un evento). */
+  followUp?: FollowUp;
+}
+
+/**
+ * Pregunta de seguimiento: el bot la suma a la confirmación y espera la
+ * respuesta un rato. Si lo que contestan es una de las respuestas, cambia
+ * esos campos del registro; si es otra cosa (o no contestan), no cambia nada.
+ */
+export interface FollowUp {
+  question: string;
+  answers: readonly FollowUpAnswer[];
+}
+
+export interface FollowUpAnswer {
+  /** Lo que se puede contestar, sin mayúsculas ni tildes: `['3', '3d', '3 dias']`. */
+  words: readonly string[];
+  /** Los campos que cambia en el registro. */
+  patch: FieldValues;
+  /** Lo que contesta el bot, con el emoji adelante y el código: `🔔 E3: te aviso 3 días antes.` */
+  emoji: string;
+  reply: string;
 }
 
 /** Crea un registro con los valores de un comando del bot (ya interpretados, con los fijos incluidos). */

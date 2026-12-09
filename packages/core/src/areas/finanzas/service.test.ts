@@ -9,7 +9,11 @@ import {
   getMovimiento,
   getResumen,
   listCategorias,
+  listColores,
   listMovimientos,
+  listPlanesCuotas,
+  planDeMovimiento,
+  setColor,
   updateMovimiento,
 } from './service.ts';
 
@@ -36,6 +40,8 @@ describe('crear', () => {
       categoria: 'comida',
       nota: null,
       fecha: '2026-11-16',
+      cuota: null,
+      cuotas: null,
       createdAt: NOW.toISOString(),
       updatedAt: NOW.toISOString(),
     });
@@ -168,5 +174,103 @@ describe('resumen', () => {
   it('rechaza meses inválidos', () => {
     expect(() => getResumen(db, { mes: '2026-13' })).toThrow(ValidationError);
     expect(() => getResumen(db, { meses: 0 })).toThrow(ValidationError);
+  });
+});
+
+describe('cuotas', () => {
+  const cuota = (monto: number, concepto: string, fecha: string) => gasto(monto, concepto, fecha);
+
+  it('saca la cuota del final del concepto', () => {
+    const m = cuota(1500000, 'Mercado Crédito cuota 2 de 12', '2026-11-05');
+    expect(m).toMatchObject({ categoria: 'Mercado Crédito', cuota: 2, cuotas: 12 });
+    expect(cuota(1500000, 'celular cuota 3/6', '2026-11-05')).toMatchObject({ categoria: 'celular', cuota: 3, cuotas: 6 });
+    expect(cuota(1500000, 'heladera, cuota 1', '2026-11-05')).toMatchObject({ categoria: 'heladera', cuota: 1, cuotas: null });
+    // "cuota" en el medio del concepto no es una cuota.
+    expect(cuota(100, 'cuota del club', '2026-11-05')).toMatchObject({ categoria: 'cuota del club', cuota: null });
+  });
+
+  it('sin total, toma el de la cuota anterior del mismo plan (sin importar mayúsculas ni tildes)', () => {
+    cuota(1500000, 'mercado crédito cuota 1 de 12', '2026-10-05');
+    expect(cuota(1500000, 'Mercado Credito cuota 2', '2026-11-05')).toMatchObject({ categoria: 'mercado crédito', cuota: 2, cuotas: 12 });
+  });
+
+  it('valida la cuota y no gasta un código si está mal', () => {
+    expect(() => cuota(100, 'tele cuota 13 de 12', '2026-11-05')).toThrow(ValidationError);
+    expect(() => cuota(100, 'cuota 2', '2026-11-05')).toThrow(/falta el concepto/);
+    expect(() => createMovimiento(db, { tipo: 'egreso', monto: 100, categoria: 'tele', cuota: 'dos' }, NOW)).toThrow(ValidationError);
+    expect(cuota(100, 'tele cuota 1 de 2', '2026-11-05').code).toBe('F1');
+  });
+
+  it('el campo cuota sirve igual que escribirla en el concepto', () => {
+    const m = createMovimiento(db, { tipo: 'egreso', monto: 100, categoria: 'tele', cuota: '2/10' }, NOW);
+    expect(m).toMatchObject({ categoria: 'tele', cuota: 2, cuotas: 10 });
+  });
+
+  it('editar: cambiar, completar el total o sacar la cuota', () => {
+    cuota(100, 'tele cuota 2', '2026-11-05');
+    expect(updateMovimiento(db, 'F1', { cuota: '2 de 10' }, NOW)).toMatchObject({ cuota: 2, cuotas: 10 });
+    // Sin total, se queda con el que tenía.
+    expect(updateMovimiento(db, 'F1', { cuota: '3' }, NOW)).toMatchObject({ cuota: 3, cuotas: 10 });
+    expect(updateMovimiento(db, 'F1', { categoria: 'televisor cuota 4' }, NOW)).toMatchObject({ categoria: 'televisor', cuota: 4, cuotas: 10 });
+    expect(updateMovimiento(db, 'F1', { cuota: null }, NOW)).toMatchObject({ cuota: null, cuotas: null });
+    expect(() => updateMovimiento(db, 'F1', { cuota: '11 de 10' }, NOW)).toThrow(ValidationError);
+  });
+
+  it('planes: los que siguen y los terminados, con lo que falta', () => {
+    cuota(2500000, 'mercado crédito cuota 1 de 3', '2026-09-10');
+    cuota(2500000, 'mercado crédito cuota 2', '2026-10-10');
+    cuota(4000000, 'celular cuota 4 de 12', '2026-11-01');
+    cuota(1000000, 'heladera cuota 5', '2026-11-03');
+    gasto(500, 'kiosco', '2026-11-03');
+
+    const { activos, terminados } = listPlanesCuotas(db);
+    expect(terminados).toEqual([]);
+    expect(activos.map((p) => [p.concepto, p.ultima, p.total, p.faltan, p.falta, p.proxima])).toEqual([
+      ['mercado crédito', 2, 3, 1, 2500000, '2026-11-10'],
+      ['celular', 4, 12, 8, 32000000, '2026-12-01'],
+      ['heladera', 5, null, null, null, '2026-12-03'],
+    ]);
+    expect(activos[0]).toMatchObject({ anotadas: 2, pagado: 5000000, montoCuota: 2500000, movimientos: ['F1', 'F2'] });
+
+    cuota(2500000, 'mercado crédito cuota 3', '2026-11-10');
+    const despues = listPlanesCuotas(db);
+    expect(despues.terminados.map((p) => [p.concepto, p.terminado, p.proxima])).toEqual([['mercado crédito', true, null]]);
+    expect(planDeMovimiento(db, 'f6')).toMatchObject({ concepto: 'mercado crédito', ultima: 3, terminado: true });
+    expect(planDeMovimiento(db, 'F5')).toBeNull();
+  });
+
+  it('una cuota 1 nueva del mismo concepto empieza otro plan', () => {
+    cuota(100, 'préstamo cuota 1 de 2', '2026-01-10');
+    cuota(100, 'préstamo cuota 2', '2026-02-10');
+    cuota(300, 'préstamo cuota 1 de 6', '2026-10-10');
+    const { activos, terminados } = listPlanesCuotas(db);
+    expect(terminados.map((p) => [p.ultima, p.total])).toEqual([[2, 2]]);
+    expect(activos.map((p) => [p.ultima, p.total, p.montoCuota])).toEqual([[1, 6, 300]]);
+  });
+
+  it('la próxima cuota: el mismo día del mes siguiente, o el último si ese mes es más corto', () => {
+    cuota(100, 'gym cuota 1 de 6', '2027-01-31');
+    expect(listPlanesCuotas(db).activos[0]?.proxima).toBe('2027-02-28');
+  });
+});
+
+describe('colores de los conceptos', () => {
+  it('se eligen por concepto, sin importar mayúsculas ni tildes, y se vuelven al automático', () => {
+    expect(listColores(db)).toEqual({ colores: {}, orden: [] });
+    expect(setColor(db, { concepto: 'Café', color: '#2A78D6' }).colores).toEqual({ cafe: '#2a78d6' });
+    expect(setColor(db, { concepto: 'cafe', color: '#e34948' }).colores).toEqual({ cafe: '#e34948' });
+    expect(setColor(db, { concepto: 'CAFÉ', color: null }).colores).toEqual({});
+  });
+
+  it('el orden de los conceptos es el de su primer uso', () => {
+    gasto(100, 'super', '2026-11-05');
+    gasto(100, 'nafta', '2026-11-01');
+    gasto(100, 'super', '2026-11-06');
+    expect(listColores(db).orden).toEqual(['super', 'nafta']);
+  });
+
+  it('rechaza colores inválidos', () => {
+    expect(() => setColor(db, { concepto: 'x', color: 'rojo' })).toThrow(ValidationError);
+    expect(() => setColor(db, { concepto: ' ', color: '#000000' })).toThrow(ValidationError);
   });
 });

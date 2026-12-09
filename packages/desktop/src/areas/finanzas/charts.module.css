@@ -71,7 +71,32 @@
   list-style: none;
 }
 
+.categoryRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+}
+
+/* El color del concepto: tocarlo lo cambia. */
+.swatchButton {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  margin-top: 9px;
+  padding: 0;
+  border: 2px solid var(--color-surface);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--color-border);
+  cursor: pointer;
+}
+
+.swatchButton:hover {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
 .category {
+  flex: 1;
+  min-width: 0;
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 4px var(--space-sm);
@@ -153,4 +178,30 @@
 
 .table tbody th {
   font-weight: var(--font-weight-normal);
+}
+
+/* Torta de gastos por concepto, con el total en el medio. */
+.pie {
+  position: relative;
+  margin-bottom: var(--space-sm);
+}
+
+.pieCenter {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.pieTotal {
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.pieLabel {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
 }

@@ -235,7 +235,7 @@ export function parseFieldValue(field: FieldDefinition, text: string, now: Date 
       return option ? { ok: true, value: option } : fail(`tiene que ser ${listOptions(field.options)}`);
     }
     case 'date': {
-      const value = parseDateInput(raw, now);
+      const value = parseDateInput(raw, now, { future: field.future });
       return value ? { ok: true, value } : fail('no es una fecha válida (ej.: 16/11, ayer o 2026-11-16)');
     }
     case 'time': {
@@ -286,6 +286,13 @@ export function formatFieldValue(field: FieldDefinition, value: unknown): string
     default:
       return String(value);
   }
+}
+
+/** Valor para el resumen de una línea: como `formatFieldValue`, con el nombre adelante si el campo lo pide (`cuota 2 de 12`). */
+export function formatFieldSummary(field: FieldDefinition, value: unknown): string {
+  if (field.summaryOmit !== undefined && value === field.summaryOmit) return '';
+  const text = formatFieldValue(field, value);
+  return text !== '' && field.summaryWithLabel ? `${fieldLabel(field).toLowerCase()} ${text}` : text;
 }
 
 /** Valor para cargar en un campo editable del formulario (inverso de `parseFieldValue`). */

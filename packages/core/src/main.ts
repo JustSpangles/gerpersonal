@@ -13,6 +13,7 @@ import { defaultMigrationDirs, findMigrations, migrate } from './db/migrate.ts';
 import { buildRecordsRegistry, loadAreaRecords } from './records/areaRecords.ts';
 import { createMediaStore } from './records/media.ts';
 import { lanAddresses, protectNetworkInterfaces } from './network.ts';
+import { loadAvisos, startScheduler } from './scheduler.ts';
 
 /**
  * Arranque del núcleo: configuración → base de datos → migraciones →
@@ -71,6 +72,20 @@ if (allowedNumbers.length === 0) {
   await runBot(bot, whatsapp);
 }
 
+// Avisos por WhatsApp (resumen de la mañana, recordatorios del Calendario). Sin WhatsApp no hay a quién avisar.
+const avisos = await loadAvisos();
+const transport = whatsapp;
+const scheduler =
+  transport?.notify && avisos.size > 0
+    ? startScheduler({
+        db,
+        avisos,
+        notify: async (texto) => {
+          for (const number of allowedNumbers) await transport.notify!(number, { type: 'text', text: texto });
+        },
+      })
+    : undefined;
+
 // Un error que se escape de Baileys no tiene que tirar abajo la API.
 process.on('unhandledRejection', (error) => console.error('Error sin atrapar:', error));
 
@@ -79,6 +94,7 @@ async function shutdown(signal: string) {
   if (closing) return;
   closing = true;
   console.log(`\n${signal}: cerrando el núcleo…`);
+  scheduler?.stop();
   await whatsapp?.stop().catch(() => {});
   await app.close();
   db.close();

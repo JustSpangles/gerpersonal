@@ -77,7 +77,7 @@ describe('API de Finanzas', () => {
     const res = await call('POST', '/movimientos', { tipo: 'egreso', monto: '1500' });
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual({
-      error: 'Datos inválidos. Monto: tiene que ser un monto; Categoría: falta',
+      error: 'Datos inválidos. Monto: tiene que ser un monto; Concepto: falta',
       campos: { monto: 'tiene que ser un monto', categoria: 'falta' },
     });
   });
@@ -115,6 +115,30 @@ describe('API de Finanzas', () => {
       ['2026-11', 497000],
     ]);
     expect((await call('GET', '/resumen?meses=muchos')).statusCode).toBe(400);
+  });
+
+  it('cuotas: se crean con el concepto o el campo, y se listan los planes', async () => {
+    const primera = await call('POST', '/movimientos', { tipo: 'egreso', monto: 1000, categoria: 'tele cuota 1 de 3', fecha: '2026-10-05' });
+    expect(primera.json().movimiento).toMatchObject({ categoria: 'tele', cuota: 1, cuotas: 3 });
+    await call('POST', '/movimientos', { tipo: 'egreso', monto: 1000, categoria: 'tele', cuota: '2', fecha: '2026-11-05' });
+
+    const res = await call('GET', '/cuotas');
+    expect(res.statusCode).toBe(200);
+    expect(res.json().activos).toMatchObject([{ concepto: 'tele', ultima: 2, total: 3, faltan: 1, falta: 1000, proxima: '2026-12-05' }]);
+    expect(res.json().terminados).toEqual([]);
+
+    const mal = await call('POST', '/movimientos', { tipo: 'egreso', monto: 1000, categoria: 'tele', cuota: '5 de 3' });
+    expect(mal.statusCode).toBe(400);
+    expect(mal.json().campos).toHaveProperty('cuota');
+  });
+
+  it('colores de los conceptos: elegir y listar', async () => {
+    const res = await app.inject({ method: 'PUT', url: '/areas/finanzas/colores', headers, payload: { concepto: 'Súper', color: '#1baf7a' } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ colores: { super: '#1baf7a' }, orden: [] });
+    expect((await call('GET', '/colores')).json().colores).toEqual({ super: '#1baf7a' });
+    const mal = await app.inject({ method: 'PUT', url: '/areas/finanzas/colores', headers, payload: { concepto: 'x', color: 'azul' } });
+    expect(mal.statusCode).toBe(400);
   });
 
   it('el preflight de CORS permite editar y borrar', async () => {

@@ -21,6 +21,7 @@ export interface ApiClient {
   get<T>(path: string): Promise<T>;
   post<T>(path: string, body: unknown): Promise<T>;
   patch<T>(path: string, body: unknown): Promise<T>;
+  put<T>(path: string, body: unknown): Promise<T>;
   delete(path: string): Promise<void>;
   /** Un archivo (una foto). El token va en el encabezado, nunca en la URL. */
   getBlob(path: string): Promise<Blob>;
@@ -72,6 +73,7 @@ export function createApiClient(config: DesktopConfig, fetchImpl: Fetch = fetch)
     get: async (path) => json(await send('GET', path)),
     post: (path, body) => sendJson('POST', path, body),
     patch: (path, body) => sendJson('PATCH', path, body),
+    put: (path, body) => sendJson('PUT', path, body),
     delete: async (path) => json(await send('DELETE', path)),
     getBlob: async (path) => (await send('GET', path, { timeoutMs: FILE_TIMEOUT_MS })).blob(),
     upload: async (path, data) =>

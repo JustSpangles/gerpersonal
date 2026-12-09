@@ -58,12 +58,13 @@ describe('comandos de Gimnasio', () => {
     expect(commandHelp(gimnasio, comando('ejercicio'))).toBe(
       [
         '🏋️ *Anotar un ejercicio*',
-        'hice ejercicio - series - peso - fecha - nota',
+        'hice ejercicio - series - peso - dificultad - nota - fecha',
         '• Ejercicio: ej.: press banca, sentadilla',
         '• Series: 3x10 (3 series de 10) o 10/8/6 (una por serie)',
         '• Peso: opcional. En kg: uno para todas (60) o uno por serie (50/55/60). Sin peso: con el cuerpo',
+        '• Dificultad: opcional. Cómo lo sentiste, del 1 al 10 (10 = lo más difícil). Si es sin peso, dejá el peso vacío: hice dominadas - 3x8 - - 7',
+        '• Nota: opcional. Si ponés una fecha, va como fecha',
         '• Fecha: opcional (si no va: hoy). Ej.: ayer o 16/11',
-        '• Nota: opcional',
         'Ejemplo: hice press banca - 10/8/6 - 50/55/60',
         '_También sirve: ejercicio_',
       ].join('\n'),

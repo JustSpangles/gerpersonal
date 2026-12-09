@@ -17,7 +17,7 @@ export function MovimientosTable({ movimientos, onEdit, onDelete }: MovimientosT
         <tr>
           <th scope="col">Código</th>
           <th scope="col">Fecha</th>
-          <th scope="col">Categoría</th>
+          <th scope="col">Concepto</th>
           <th scope="col">Nota</th>
           <th scope="col" className={styles.amount}>
             Monto
@@ -32,7 +32,15 @@ export function MovimientosTable({ movimientos, onEdit, onDelete }: MovimientosT
           <tr key={m.code}>
             <td className={styles.code}>{m.code}</td>
             <td>{formatDate(m.fecha)}</td>
-            <td>{m.categoria}</td>
+            <td>
+              {m.categoria}
+              {m.cuota !== null && (
+                <span className={styles.cuota} title={`Cuota ${m.cuota}${m.cuotas === null ? '' : ` de ${m.cuotas}`}`}>
+                  cuota {m.cuota}
+                  {m.cuotas !== null && `/${m.cuotas}`}
+                </span>
+              )}
+            </td>
             <td className={styles.note}>{m.nota}</td>
             <td className={`${styles.amount} ${m.tipo === 'ingreso' ? styles.income : ''}`}>
               {m.tipo === 'ingreso' ? '+' : '−'}

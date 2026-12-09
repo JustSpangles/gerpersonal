@@ -61,6 +61,7 @@ describe('ejercicios', () => {
       series: '10/10/10',
       peso: '60',
       detalle: [serie(10, 60), serie(10, 60), serie(10, 60)],
+      dificultad: null,
       fecha: '2026-12-01',
       nota: null,
       createdAt: NOW.toISOString(),
