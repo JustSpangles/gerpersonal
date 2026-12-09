@@ -23,6 +23,12 @@ npm install
 
    En **Ajustes** poné la URL del núcleo (`http://localhost:3210` si corre en la misma PC) y el `apiToken` de `config.json`.
 
+3. **Acceso directo** (Windows, una sola vez): compila el programa y deja "Ger Personal" en el Escritorio, en el menú Inicio y en el arranque de Windows, para abrirlo sin consola. Si después cambia el código, el programa se vuelve a compilar solo al abrirlo:
+
+   ```bash
+   npm run acceso-directo
+   ```
+
 Otros comandos: `npm test`, `npm run typecheck`, `npm run dev:web` (la interfaz sola en el navegador).
 
 ## En el celular (Android)
