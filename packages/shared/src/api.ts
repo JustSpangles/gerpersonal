@@ -49,6 +49,27 @@ export const PHOTO_EXTENSIONS: Readonly<Record<string, string>> = {
   'image/webp': 'webp',
 };
 
+/**
+ * `GET /backup`: lo que hay para respaldar.
+ *
+ * La copia de la base se pide a `GET /backup/app.db` **antes** que esta
+ * lista: así cada foto que nombra la base ya está en la lista. Cada foto se
+ * pide a `GET /backup/media/<archivo>`. Nunca incluye la sesión de WhatsApp
+ * (`data/whatsapp/`) ni `config.json`.
+ */
+export interface BackupResponse {
+  /** Versión del núcleo. */
+  version: string;
+  /** Todos los archivos de `data/media/`. */
+  fotos: BackupFile[];
+}
+
+export interface BackupFile {
+  /** Ruta dentro de `data/media/`, siempre con `/`: `2026-11/F14_2026-11-19_13-30.jpg`. */
+  archivo: string;
+  bytes: number;
+}
+
 export interface ApiErrorBody {
   error: string;
   /** Errores por campo cuando los datos no son válidos: `{ monto: 'falta' }`. */

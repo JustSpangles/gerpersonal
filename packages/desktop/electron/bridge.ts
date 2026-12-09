@@ -15,6 +15,41 @@ export interface DesktopConfig {
 export interface DesktopBridge {
   getConfig(): Promise<DesktopConfig>;
   saveConfig(config: DesktopConfig): Promise<DesktopConfig>;
+  /** Cómo está el respaldo diario (lo hace el proceso principal: ver electron/backup.ts). */
+  backupStatus(): Promise<BackupStatus>;
+  /** Hace el respaldo ahora, aunque ya esté el de hoy. */
+  backupNow(): Promise<BackupStatus>;
+  /** Abre la carpeta de los respaldos en el Explorador. */
+  openBackupFolder(): Promise<void>;
+}
+
+/** Cuántos respaldos se conservan (los más nuevos). */
+export const KEEP_BACKUPS = 30;
+
+export interface BackupStatus {
+  /** Carpeta de los respaldos (`Documentos/Ger Personal/backups`). */
+  dir: string;
+  /** El último respaldo terminado, si hay alguno. */
+  ultimo: {
+    /** Día del respaldo, AAAA-MM-DD (hora de Argentina). */
+    fecha: string;
+    /** Cuándo se hizo, ISO 8601 (UTC). */
+    creado: string;
+    /** Cuántas fotos tenía el núcleo. */
+    fotos: number;
+  } | null;
+  /** Cuántos respaldos terminados hay guardados (hasta `KEEP_BACKUPS`). */
+  copias: number;
+  /**
+   * - `listo`: el de hoy está hecho.
+   * - `pendiente`: falta el de hoy; se hace solo.
+   * - `haciendo`: se está haciendo ahora.
+   * - `error`: falló el último intento (ver `error`); se vuelve a intentar solo.
+   * - `sin-configurar`: falta el token del núcleo.
+   */
+  estado: 'listo' | 'pendiente' | 'haciendo' | 'error' | 'sin-configurar';
+  /** Por qué falló el último intento. */
+  error?: string;
 }
 
 export const DEFAULT_DESKTOP_CONFIG: DesktopConfig = {

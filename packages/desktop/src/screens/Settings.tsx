@@ -3,6 +3,7 @@ import { normalizeCoreUrl } from '../../electron/bridge.ts';
 import { Button, Card, PageHeader, TextField } from '../components/index.ts';
 import { checkConnection, type ConnectionStatus } from '../core/client.ts';
 import { useCore } from '../core/CoreProvider.tsx';
+import { BackupSettings } from './BackupSettings.tsx';
 import styles from './Settings.module.css';
 
 function describe(status: ConnectionStatus): { tone: 'ok' | 'warn' | 'danger'; text: string } {
@@ -18,7 +19,7 @@ function describe(status: ConnectionStatus): { tone: 'ok' | 'warn' | 'danger'; t
   }
 }
 
-/** Ajustes: dónde está el núcleo y con qué token entrar. */
+/** Ajustes: dónde está el núcleo, con qué token entrar y el respaldo diario. */
 export function Settings() {
   const { config, saveConfig } = useCore();
   const [coreUrl, setCoreUrl] = useState(config.coreUrl);
@@ -97,6 +98,7 @@ export function Settings() {
           )}
         </form>
       </Card>
+      <BackupSettings />
     </div>
   );
 }

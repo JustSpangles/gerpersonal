@@ -10,7 +10,11 @@ import { rendererConfig } from './vite.config.ts';
  */
 export default defineConfig({
   main: {
-    build: { rolldownOptions: { input: { index: resolve(__dirname, 'electron/main.ts') } } },
+    build: {
+      rolldownOptions: { input: { index: resolve(__dirname, 'electron/main.ts') } },
+      // @ger/shared es TypeScript sin compilar: va adentro del paquete, no como dependencia externa.
+      externalizeDeps: { exclude: ['@ger/shared'] },
+    },
   },
   preload: {
     build: { rolldownOptions: { input: { index: resolve(__dirname, 'electron/preload.ts') } } },

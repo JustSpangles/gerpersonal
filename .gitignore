@@ -8,6 +8,11 @@ dist/
 /data/
 /backups/
 /config.json
+# En el celular (scripts/termux): registros y lo que había antes de traer datos
+/logs/
+/data-antes-*/
+/config-antes-*.json
+/.traer-temporal/
 
 # Varios
 *.log

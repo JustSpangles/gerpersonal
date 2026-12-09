@@ -39,8 +39,8 @@ PC (UI)   ───►  │  api/ (HTTP) ─────┘                     
 
 ### Fuente de verdad y respaldos
 - La base **original** vive en el núcleo (celular): `data/app.db` + `data/media/`.
-- **Respaldo diario**: al abrir el programa de PC, este pide al núcleo una copia (`GET /backup`) de la DB y de las fotos nuevas, y la guarda en `backups/AAAA-MM-DD/`. Conserva las últimas **30** copias.
-- Restaurar = copiar un respaldo a `data/` en un núcleo nuevo.
+- **Respaldo diario**: al abrir el programa de PC, este pide al núcleo una copia (`GET /backup`) de la DB y de las fotos nuevas, y la guarda en `Documentos/Ger Personal/backups/AAAA-MM-DD/app.db` (las fotos, una sola vez para todos los días, en `backups/media/`). Conserva las últimas **30** copias. Nunca copia la sesión de WhatsApp ni `config.json`.
+- Restaurar = el `app.db` de un día + `backups/media/` → `data/` de un núcleo nuevo (en el celular: un zip y `nucleo traer-datos`, ver `docs/celular.md`).
 
 ---
 
@@ -202,7 +202,7 @@ attachments(id, record_code, file_path, mime, created_at)
 - [ ] Fase 4
 - [ ] Fase 5 — **Gimnasio hecho** (01/12/2026): ejercicios con series (`3x10`, `10/8/6`), peso corporal y fotos de progreso; récords, evolución y comparador; fotos en la PC para todas las áreas. 351 tests en verde. Revisión de toda la rama: 1 bug importante y 8 detalles, todos arreglados. Probado en el navegador contra un núcleo de prueba (puerto 3299, `GER_CONFIG` temporal): alta con récord, edición, borrado, fotos (subir, ver, borrar), comparador y Finanzas con foto. Falta **Sobre mí**.
 - [ ] Fase 6
-- [ ] Fase 7
+- [ ] Fase 7 — **preparación hecha** (09/12/2026), **falta lo del celular**. Hecho: el núcleo tolera que Android no deje leer las interfaces de red (también dentro de Fastify), `GET /backup` y respaldo diario en la PC (Ajustes → Respaldo diario), scripts de Termux (`scripts/termux/`: instalador de un comando y el comando `nucleo`) y la guía `docs/celular.md`. 391 tests en verde. Probado en la PC: instalación limpia solo del núcleo (sin desktop, dev ni `sharp`) y arranque desde ahí; respaldo de punta a punta contra un núcleo de prueba (incremental, sin WhatsApp ni config) y restaurarlo en otro núcleo; los scripts con un "celular falso" (HOME y PREFIX de mentira): instalar con un zip de datos, traer datos (mudanza y respaldo, con sesión de WhatsApp ya vinculada), estado, caída y vuelta sola, reiniciar, parar, rotación del registro, actualizar desde un origen git local y `vincular` con un registro simulado. **A verificar en el celular**: `pkg` y Node en Termux, `npm ci` en ARM, Termux:Boot y `termux-wake-lock`, `setsid` y el apagado por grupo, el permiso de archivos, la vinculación real con el código de 8 letras, Tailscale y el "phantom process killer" de Android 12+. En `main` y en GitHub desde el 09/12/2026 (el comando de instalación ya anda).
 
 (Actualizar esta lista al terminar cada fase.)
 
@@ -237,6 +237,9 @@ attachments(id, record_code, file_path, mime, created_at)
 | `npm run dev:core` (sin vincular) | **Vincular el bot**: con el número de Ger en `bot.allowedNumbers` de `config.json`, aparece un QR en la terminal. En el celular del bot: WhatsApp → Dispositivos vinculados → Vincular un dispositivo. Con `bot.pairingNumber` (el número del bot) muestra un código en vez del QR. Si se vence, reiniciar el núcleo |
 | Desvincular | En el celular del bot: Dispositivos vinculados → el dispositivo → Cerrar sesión (el núcleo borra `data/whatsapp/`). O, con el núcleo apagado, borrar `data/whatsapp/` |
 | `$env:GER_WHATSAPP_LOG='info'; npm run dev:core` | Muestra más de Baileys y cada mensaje que llega, con su chat (número o LID) |
+| `$env:GER_DESKTOP_DIR='<carpeta>'; npm run dev:desktop` | Programa de PC con la configuración y los respaldos en esa carpeta (para probar sin tocar los de verdad) |
+| `curl -fsSL https://raw.githubusercontent.com/JustSpangles/gerpersonal/main/scripts/termux/instalar.sh \| bash` | **En Termux**: instala o repara el núcleo en el celular (ver `docs/celular.md`) |
+| `nucleo estado` · `logs` · `reiniciar` · `actualizar` · `vincular` · `traer-datos` · `token` · `arrancar` · `parar` | **En Termux**: el núcleo del celular (`nucleo` solo = ayuda) |
 
 ### Fase 1 (esqueleto)
 - **TypeScript sin compilar en el núcleo**: Node ≥ 22.18 ejecuta `.ts` directo (type stripping). Por eso: imports con extensión `.ts`, `import type` para tipos, y nada de `enum`, `namespace` ni propiedades en el constructor (`erasableSyntaxOnly`). En Termux no hay paso de build.
@@ -251,7 +254,7 @@ attachments(id, record_code, file_path, mime, created_at)
 - **Cuerpo humano**: `desktop/src/assets/cuerpo.svg`, cada zona con `id="zona-<id>"`; la lista de zonas está en `shared/src/areas/salud/zonas.ts`. Izquierda/derecha son las de Ger (su derecha se ve a la izquierda). Un test verifica que el SVG y la lista coincidan: al reemplazar el dibujo hay que conservar esos ids.
 - **Salud** ya tiene `View.tsx` propio (cuerpo + zona elegida, sin datos); las demás áreas usan la vista vacía genérica.
 - **Fechas**: marcas de tiempo (`created_at`, etc.) en UTC ISO 8601 con `Z`. Zona horaria del sistema: `TIMEZONE` en shared.
-- **Electron** (v45) baja su binario la primera vez que se usa (`predev` → `install-electron`), no al hacer `npm install`. En Termux alcanzaría con `npm install --omit=dev` (a verificar en la fase 7).
+- **Electron** (v45) baja su binario la primera vez que se usa (`predev` → `install-electron`), no al hacer `npm install`. En Termux se instala solo el núcleo (ver "Fase 7").
 
 ### Fase 2 (Finanzas: la plantilla de las demás áreas)
 - **Campos una sola vez**: los campos de un registro se declaran en `shared/src/areas/<area>/<registros>.ts` (Finanzas: `CAMPOS_MOVIMIENTO` en `movimientos.ts`) y los comandos los usan. `fixed` = valores que pone la palabra clave sin preguntarlos: `gasté`/`gasto`/`pagué` → `{ tipo: 'egreso' }`, `cobré`/`ingreso` → `{ tipo: 'ingreso' }`. El registro valida además que los valores fijos sirvan y que, en cada comando, los obligatorios vayan antes que los opcionales (en el bot se omiten del final). Los `enum` pueden tener `optionLabels` (`egreso` se muestra "Gasto").
@@ -297,8 +300,8 @@ attachments(id, record_code, file_path, mime, created_at)
 - **`config.json`**: los números van con o sin comillas. Si el número del bot está en `bot.allowedNumbers` (fue el error de la primera prueba), el núcleo lo avisa al conectar: en la lista va el número de Ger, el que le escribe al bot.
 - **Consola**: `WhatsApp: …` para lo importante. De Baileys, solo los errores; para ver más, `GER_WHATSAPP_LOG=info` (o `debug`, `trace`, `warn`, `silent`). Con `info` se ve cada mensaje con su chat (número o LID).
 - **Tests sin WhatsApp**: `whatsappMessage.test.ts` (mensajes de Baileys de mentira: LID, grupos, propios, fotos, citas…) y `whatsapp.test.ts` (socket de mentira: mensajes, repetidos, QR y código, reconexión, sesión cerrada, claves de a tandas). Números de mentira en `bot/testing.ts` (`GER`, `OTRO`, `BOT`, `GER_LID`, `BOT_LID`).
-- **Para la fase 7**: excluir `data/whatsapp/` del respaldo diario. Es secreta, y restaurarla en un núcleo nuevo con el viejo encendido haría pelear las dos sesiones.
-- **Pendiente**: con `npm run dev:core` (`--watch`), el núcleo se reinició solo una vez durante la prueba real sin que cambiara ningún archivo, y no se encontró la causa (no es `sharp`). Con `npm run core` no hay recarga automática.
+- **Para la fase 7**: excluir `data/whatsapp/` del respaldo diario. Es secreta, y restaurarla en un núcleo nuevo con el viejo encendido haría pelear las dos sesiones. (Hecho: ver "Fase 7".)
+- **Pendiente**: con `npm run dev:core` (`--watch`), el núcleo se reinició solo una vez durante la prueba real sin que cambiara ningún archivo, y no se encontró la causa (no es `sharp`). Con `npm run core` no hay recarga automática (en el celular tampoco: ver "Fase 7").
 
 ### Fase 5: Gimnasio
 Diseño en `docs/superpowers/specs/2026-11-25-gimnasio-design.md` y plan en `docs/superpowers/plans/2026-12-01-gimnasio.md`.
@@ -329,3 +332,36 @@ Diseño en `docs/superpowers/specs/2026-11-25-gimnasio-design.md` y plan en `doc
   - Fotos: comparador por pose (de entrada, la primera y la última) y galería; "+ Foto de progreso" crea el registro y sube la foto.
   - Ejes Y con marcas redondas (`axis.ts`). Colores: `tokens.chart.strength` `#6250d6` y `bodyweight` `#eb6834`, validados como par.
 - **Tests**: `createTestApp()` (`core/src/api/testing.ts`) arma la API entera con base en memoria, para tests de rutas.
+
+### Fase 7: el núcleo en el celular y el respaldo diario
+Guía para Ger: `docs/celular.md`. Scripts: `scripts/termux/`.
+- **Android no deja leer las interfaces de red** (Android 11+, EACCES en `os.networkInterfaces()`). Fastify las lee al escuchar en `0.0.0.0`, dentro de un evento: el error no se puede atrapar y tiraba el núcleo apenas arrancaba (reproducido en la PC). `core/src/network.ts`: `lanAddresses()` devuelve las IPs o el error, y `protectNetworkInterfaces()` hace que `os.networkInterfaces()` devuelva `{}` si falla. `main.ts` lee las IPs antes de proteger, para avisar "la IP se ve en Ajustes → Wi-Fi o en Tailscale".
+- **Termux** (12/2026): `nodejs` 26.x y `nodejs-lts` 24.x, las dos con `node:sqlite` (usan la libsqlite de Termux) y npm aparte. El instalador usa `nodejs-lts`, la misma versión mayor que la PC.
+- **Instalación solo del núcleo**: `npm ci --omit=dev --omit=peer --workspace @ger/core`. `--omit=peer` saca `sharp` (en el lockfile, lo único marcado como peer son `sharp` y sus paquetes). Son 108 paquetes (48 MB), sin Electron, React, Vite ni Vitest. Baileys carga sin `sharp`.
+- **Respaldo, núcleo** (`api/backupRoutes.ts`, con token):
+  - `GET /backup/app.db`: copia consistente con `VACUUM INTO` (`db/snapshot.ts`; incluye lo que está en el WAL y no frena otras conexiones). Se arma en `data/tmp/`, no en el temporal del sistema: en Android `TMPDIR` puede faltar. El núcleo la vacía al arrancar.
+  - `GET /backup`: `{ version, fotos: [{ archivo, bytes }] }`, todos los archivos de `data/media/` (`MediaStore.list()`). La PC pide primero la base y después la lista: así toda foto que nombra la base está en la lista.
+  - `GET /backup/media/<archivo>`: rutas con letras, números, `.`, `_` y `-` separadas por `/`; nada de `..` ni `\`. Nunca sale `data/whatsapp/` ni `config.json`.
+- **Respaldo, PC** (`desktop/electron/backup.ts`, en el proceso principal):
+  - Carpeta: `Documentos/Ger Personal/backups/` (en la PC de Ger, Documentos está en OneDrive: también queda en la nube).
+  - `AAAA-MM-DD/app.db` y `AAAA-MM-DD/respaldo.json`, que se escribe al final: si falta, ese día no terminó y se reintenta. Las fotos, en `backups/media/` para todos los días; se baja solo lo que falta o cambió de tamaño. **Sin hard links**: OneDrive no se lleva bien con ellos.
+  - Se conservan los 30 respaldos terminados más nuevos. Los intentos viejos sin terminar se borran. Una foto se borra recién cuando ningún respaldo guardado la nombra. Si un `respaldo.json` no se puede leer, no se borra ninguna foto. Nunca se toca lo que no es una carpeta `AAAA-MM-DD` ni `media`.
+  - Cuándo: 5 s después de abrir, y cada 15 minutos si falta el de hoy (núcleo apagado, sin red, o el programa abierto de un día para el otro). También al guardar Ajustes. Fecha de Argentina.
+  - Ajustes → Respaldo diario (`screens/BackupSettings.tsx`): estado, último, copias, carpeta, "Abrir carpeta" y "Hacer respaldo ahora". En el navegador (`dev:web`) no está.
+  - `@ger/shared` se empaqueta dentro del proceso principal (`externalizeDeps.exclude` en `electron.vite.config.ts`): es TypeScript sin compilar.
+  - `GER_DESKTOP_DIR` cambia la carpeta de configuración y de respaldos, para probar.
+- **Celular** (`scripts/termux/`, en bash; se llaman siempre con `bash`, así no dependen del permiso de ejecución en git):
+  - `instalar.sh`: el comando que se pega (`curl … | bash`). Hace `pkg upgrade`, instala git y Node, clona en `~/gerpersonal` (o lo pone al día con `fetch` + `reset --hard`; los datos no están en git) y sigue con `nucleo.sh instalar`. Todo va dentro de `main`, así bash lo lee entero antes de empezar.
+  - `nucleo.sh`: el comando `nucleo` (lo deja en `$PREFIX/bin/nucleo`): `estado`, `logs`, `arrancar`, `parar`, `reiniciar`, `actualizar`, `traer-datos`, `vincular`, `token`.
+    - `actualizar` sigue con el script nuevo (`exec`) después de bajarlo.
+    - `main "$@"; exit $?` en una línea, por si el archivo cambia mientras corre.
+  - `supervisor.sh`: corre el núcleo como `npm run core` pero sin npm en el medio (ahorra memoria y la señal llega directo) y sin `--watch`. Si se cae, lo vuelve a prender: a los 10 s, y si se cae enseguida, cada vez más tarde, hasta 5 minutos. Registro en `~/gerpersonal/logs/nucleo.log`; pasados 5 MB, lo anterior queda en `nucleo.log.anterior`. Se lanza con `setsid nohup`, así cerrar Termux no lo apaga. `parar` le manda TERM a todo el grupo.
+  - Termux:Boot: `~/.termux/boot/gerpersonal` (`termux-wake-lock` + `nucleo arrancar`).
+  - `config.mjs`: revisa y cambia `config.json` con el `configSchema` y las funciones de teléfono del núcleo (no se duplican reglas). Al traer datos, `dataDir` queda en `data`.
+- **Mudanza de datos**: con el núcleo de la PC apagado, un zip con `config.json` y `data/` **sin `whatsapp/`** (Ger no puede usar USB: lo pasa por Drive).
+  - `nucleo traer-datos` busca en Descargas de Android y en `~/downloads` (donde guarda Termux lo que se comparte con él) el zip más nuevo que tenga un `app.db`, sin importar el nombre. Acepta zips de Windows con `\` en las rutas.
+  - También sirve con un respaldo: `app.db` + `media/` (+ `config.json`).
+  - Lo que había queda en `data-antes-<fecha>/` y `config-antes-<fecha>.json`. Si el zip no trae `whatsapp/`, se queda la sesión del celular.
+  - El zip se borra de Descargas después de traerlo, porque tiene el token.
+- **WhatsApp en el celular**: se vuelve a vincular con `nucleo vincular`, que pide el número del chip del bot (y el de Ger si falta), lo guarda en `bot.pairingNumber`, reinicia y muestra el código de 8 letras del registro. No se copia la sesión de la PC: no queda en la nube y no hay dos núcleos con la misma.
+- **Tailscale**: la PC usa siempre la IP 100.x del celular (anda en casa y afuera, y no cambia). La IP local del Wi-Fi también sirve, pero puede cambiar.

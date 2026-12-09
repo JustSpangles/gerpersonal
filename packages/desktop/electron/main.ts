@@ -1,13 +1,27 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { createBackupScheduler } from './backup.ts';
 import { DEFAULT_DESKTOP_CONFIG, sanitizeConfig, type DesktopConfig } from './bridge.ts';
 
 /**
  * Proceso principal de Electron. El programa de PC es solo un cliente: no
- * tiene base propia, todo lo pide a la API del núcleo. Acá solo se guarda la
- * configuración local (URL del núcleo y token).
+ * tiene base propia, todo lo pide a la API del núcleo. Acá se guarda la
+ * configuración local (URL del núcleo y token) y se hace el respaldo diario.
  */
+
+/**
+ * Para probar sin tocar la configuración ni los respaldos de verdad:
+ * `GER_DESKTOP_DIR=<carpeta>` guarda ahí la configuración y los respaldos.
+ */
+const testDir = process.env.GER_DESKTOP_DIR;
+if (testDir) app.setPath('userData', testDir);
+
+/** Respaldos: `Documentos/Ger Personal/backups` (se ve y se abre desde Ajustes). */
+const backupsDir = () => (testDir ? join(testDir, 'backups') : join(app.getPath('documents'), 'Ger Personal', 'backups'));
+/** Primer intento al abrir (después de mostrar la ventana) y cada cuánto se revisa si falta el de hoy. */
+const BACKUP_FIRST_TRY_MS = 5_000;
+const BACKUP_CHECK_MS = 15 * 60_000;
 
 const configFile = () => join(app.getPath('userData'), 'config.json');
 
@@ -72,10 +86,26 @@ if (!app.requestSingleInstanceLock()) {
     }
   });
 
-  ipcMain.handle('config:get', () => readConfig());
-  ipcMain.handle('config:save', (_event, raw: unknown) => saveConfig(raw));
-
   void app.whenReady().then(() => {
+    // Respaldo diario: al abrir y, si no se pudo (núcleo apagado, sin red), cada 15 minutos.
+    // Si el programa queda abierto de un día para el otro, también hace el del día nuevo.
+    const backups = createBackupScheduler({ dir: backupsDir(), getConfig: readConfig, log: (message) => console.log(message) });
+    setTimeout(() => void backups.ensure(), BACKUP_FIRST_TRY_MS);
+    setInterval(() => void backups.ensure(), BACKUP_CHECK_MS);
+
+    ipcMain.handle('config:get', () => readConfig());
+    ipcMain.handle('config:save', async (_event, raw: unknown) => {
+      const config = await saveConfig(raw);
+      void backups.ensure();
+      return config;
+    });
+    ipcMain.handle('backup:status', () => backups.status());
+    ipcMain.handle('backup:run', () => backups.runNow());
+    ipcMain.handle('backup:open', async () => {
+      await mkdir(backupsDir(), { recursive: true });
+      await shell.openPath(backupsDir());
+    });
+
     createWindow();
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();

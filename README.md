@@ -25,4 +25,12 @@ npm install
 
 Otros comandos: `npm test`, `npm run typecheck`, `npm run dev:web` (la interfaz sola en el navegador).
 
+## En el celular (Android)
+
+El núcleo vive en el celular del bot, con Termux. Paso a paso, en castellano simple: [docs/celular.md](docs/celular.md). Se instala pegando esto en Termux:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/JustSpangles/gerpersonal/main/scripts/termux/instalar.sh | bash
+```
+
 La guía completa del proyecto está en [CLAUDE.md](CLAUDE.md).

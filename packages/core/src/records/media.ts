@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, resolve, sep } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve, sep } from 'node:path';
 import { nowTime, PHOTO_EXTENSIONS, todayISO } from '@ger/shared';
 
 /**
@@ -23,6 +23,13 @@ export interface MediaStore {
   resolve(file: string): string;
   /** Borra un archivo guardado. Si ya no estaba, no pasa nada. */
   remove(file: string): void;
+  /** Todos los archivos guardados (ruta relativa con `/` y tamaño), ordenados. Para el respaldo. */
+  list(): MediaFile[];
+}
+
+export interface MediaFile {
+  file: string;
+  bytes: number;
 }
 
 export function createMediaStore(dir: string): MediaStore {
@@ -57,6 +64,19 @@ export function createMediaStore(dir: string): MediaStore {
 
     remove(file) {
       rmSync(resolveFile(file), { force: true });
+    },
+
+    list() {
+      const files: MediaFile[] = [];
+      const walk = (relative: string) => {
+        for (const entry of readdirSync(join(root, relative), { withFileTypes: true })) {
+          const file = relative ? `${relative}/${entry.name}` : entry.name;
+          if (entry.isDirectory()) walk(file);
+          else if (entry.isFile()) files.push({ file, bytes: statSync(join(root, file)).size });
+        }
+      };
+      if (existsSync(root)) walk('');
+      return files.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
     },
   };
 }

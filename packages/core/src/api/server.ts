@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+import { tmpdir } from 'node:os';
 import type { AreaRegistry, AreaResponse, AreasResponse, HealthResponse } from '@ger/shared';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import type { Db } from '../db/database.ts';
@@ -6,6 +7,7 @@ import { NotFoundError, ValidationError } from '../records/errors.ts';
 import type { RecordsRegistry } from '../records/areaRecords.ts';
 import type { MediaStore } from '../records/media.ts';
 import type { AreaRoutes } from './areaRoutes.ts';
+import { backupRoutes } from './backupRoutes.ts';
 import { photoRoutes } from './photoRoutes.ts';
 
 /**
@@ -24,6 +26,8 @@ export interface ServerDeps {
   records: RecordsRegistry;
   /** Rutas propias de cada área (`loadAreaRoutes()`), montadas en `/areas/<id>/`. */
   areaRoutes?: ReadonlyMap<string, AreaRoutes>;
+  /** Carpeta para archivos temporales (la copia de la base del respaldo). Por defecto, la del sistema. */
+  tmpDir?: string;
   logger?: FastifyServerOptions['logger'];
 }
 
@@ -84,6 +88,9 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
 
   // Fotos de cualquier registro: /registros/:code/fotos y /fotos/:id.
   void app.register(photoRoutes, { ctx: { db: deps.db, records: deps.records, media: deps.media } });
+
+  // Respaldo diario que pide la PC: /backup, /backup/app.db y /backup/media/<archivo>.
+  void app.register(backupRoutes, { db: deps.db, media: deps.media, version: deps.version, tmpDir: deps.tmpDir ?? tmpdir() });
 
   for (const [areaId, routes] of deps.areaRoutes ?? []) {
     const area = deps.areas.get(areaId);
