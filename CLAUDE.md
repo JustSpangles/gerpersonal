@@ -125,6 +125,8 @@ defineCommand({
 | Calendario | `E` | Calendario | Eventos y responsabilidades con fecha y hora. Avisos previos. |
 | Sobre mí | `D` | Texto "SOBRE MI" | Diario libre + ánimo 1–5. Línea de tiempo y gráfico de ánimo. **Exportable** (JSON/Markdown) para análisis con IA. |
 | Trabajo (gasista) | `T` | Texto "GAS" | **Estudio**: temas cargados por Ger; cada día el sistema elige uno, pregunta y registra la respuesta (repetición espaciada: lo que se falla vuelve antes). **Experiencia**: aprendizajes del trabajo, con fotos y etiquetas. |
+| Tareas | `A` | Tablilla con tildes | Cosas para hacer, con o sin fecha límite; pendientes (vencidas resaltadas) y hechas. Las que vencen hoy van en el resumen de la mañana. |
+| Objetivos | `O` | Blanco con flecha | Personales o de plata (meta y cuánto se lleva, con barra de progreso), con fecha límite opcional; se marcan cumplidos. |
 
 ---
 
@@ -174,7 +176,7 @@ attachments(id, record_code, file_path, mime, created_at)
 
 ## 8. Programa de PC — UI
 
-- **Menú principal**: un rectángulo grande con un cuerpo humano (SVG con zonas clickeables → Salud de esa zona) y cuadrados para cada área: billetera, barra con discos, "GAS", plato, calendario y "SOBRE MI".
+- **Menú principal**: un rectángulo grande con un cuerpo humano (SVG con zonas clickeables → Salud de esa zona) y cuadrados para cada área: billetera, barra con discos, "GAS", plato, calendario, "SOBRE MI", tareas y objetivos (8, en dos filas de 4).
 - Cada cuadro abre la vista del área: valores, gráficos, historial, texto y fotos, y un formulario para agregar o editar (generado desde la definición de campos).
 - **Versión actual: simplificada.** Prioridad: que funcione y esté bien estructurada.
 - Todo lo visual pasa por un **tema central** (`desktop/src/theme/`: colores, tipografías, espaciados) y **componentes base** reutilizables. Más adelante Ger va a reemplazar el diseño con el suyo (Figma → SVG): eso solo debería requerir cambiar el tema, los íconos y los componentes base.
@@ -203,6 +205,7 @@ attachments(id, record_code, file_path, mime, created_at)
 - [ ] Fase 5 — **Gimnasio hecho** (01/12/2026): ejercicios con series (`3x10`, `10/8/6`), peso corporal y fotos de progreso; récords, evolución y comparador; fotos en la PC para todas las áreas. 351 tests en verde. Revisión de toda la rama: 1 bug importante y 8 detalles, todos arreglados. Probado en el navegador contra un núcleo de prueba (puerto 3299, `GER_CONFIG` temporal): alta con récord, edición, borrado, fotos (subir, ver, borrar), comparador y Finanzas con foto. Falta **Sobre mí**.
 - [ ] Fase 6
 - [ ] Fase 7 — **preparación hecha** (09/12/2026), **falta lo del celular**. Hecho: el núcleo tolera que Android no deje leer las interfaces de red (también dentro de Fastify), `GET /backup` y respaldo diario en la PC (Ajustes → Respaldo diario), scripts de Termux (`scripts/termux/`: instalador de un comando y el comando `nucleo`) y la guía `docs/celular.md`, y el acceso directo del programa de PC (se actualiza solo y abre con Windows). 401 tests en verde. Probado en la PC: instalación limpia solo del núcleo (sin desktop, dev ni `sharp`) y arranque desde ahí; respaldo de punta a punta contra un núcleo de prueba (incremental, sin WhatsApp ni config) y restaurarlo en otro núcleo; los scripts con un "celular falso" (HOME y PREFIX de mentira): instalar con un zip de datos, traer datos (mudanza y respaldo, con sesión de WhatsApp ya vinculada), estado, caída y vuelta sola, reiniciar, parar, rotación del registro, actualizar desde un origen git local y `vincular` con un registro simulado. **A verificar en el celular**: `pkg` y Node en Termux, `npm ci` en ARM, Termux:Boot y `termux-wake-lock`, `setsid` y el apagado por grupo, el permiso de archivos, la vinculación real con el código de 8 letras, Tailscale y el "phantom process killer" de Android 12+. En `main` y en GitHub desde el 09/12/2026 (el comando de instalación ya anda).
+- [x] Tareas y Objetivos (09/12/2026), dos áreas que pidió Ger fuera de las fases: tareas con o sin fecha límite (`tarea`, `hecha A3`, `tareas`) y objetivos personales o de plata (`objetivo`, `ahorrar`, `sumé`, `cumplí`, `objetivos`), con pantalla cada una; el resumen de la mañana pasó a ser de todas las áreas y suma las tareas que vencen hoy y los objetivos con fecha límite hoy; menú de 8 cuadros. 488 tests en verde. Probado en el navegador contra un núcleo de prueba (puerto 3299, `GER_CONFIG` temporal): alta rápida y con fecha, vencidas/hoy/con fecha/sin fecha, marcar y deshacer, editar, borrar; objetivos de los dos tipos, sumar hasta la meta, cumplido y volver a en curso, editar, borrar; menú a 1280×820 y a 960 px. El resumen de la mañana por WhatsApp, a verificar en el celular.
 
 (Actualizar esta lista al terminar cada fase.)
 
@@ -326,7 +329,7 @@ attachments(id, record_code, file_path, mime, created_at)
   - **Avisos** (`areas/<area>/avisos.ts` + `scheduler.ts`, se descubren por carpeta): cada minuto. Resumen de la mañana desde las 07:00 si hoy hay algo; avisos N días antes desde las 09:00; si el núcleo estuvo apagado, avisa al volver con los días que faltan de verdad; lo agendado tarde no se avisa tarde; si ya toca el de 3 días, el de 7 no se manda. Las cuotas del mismo día van juntas como "Pago de cuotas"; si es una, con su nombre; las ya anotadas en Finanzas no se avisan. Se mandan con `BotTransport.notify` al último chat de cada número de la lista blanca; si WhatsApp no está, se reintenta.
   - **Pagos de cuotas**: `POST /areas/calendario/cuotas { tipo, concepto }` agenda los que faltan del plan (uno por mes desde la próxima; si no se sabe el total, solo la próxima), con aviso 3 días antes y sin repetir. En la PC, botón "📅 Agendar pagos" en cada plan de la tarjeta Cuotas.
   - **PC** (`#/area/calendario?mes=&dia=`): grilla del mes (lunes a domingo; doble clic agenda), el día elegido con sus cosas (editar, borrar, aviso, "pagada") y "Lo que viene" (60 días).
-- **Migraciones**: la próxima libre es `008`.
+- **Migraciones**: la próxima libre es `008`. (Después: `008`–`010` las usan el resumen de la mañana, Tareas y Objetivos; la próxima libre es `011`.)
 
 ### Fase 5: Gimnasio
 Diseño en `docs/superpowers/specs/2026-11-25-gimnasio-design.md` y plan en `docs/superpowers/plans/2026-12-01-gimnasio.md`.
@@ -397,3 +400,25 @@ Guía para Ger: `docs/celular.md`. Scripts: `scripts/termux/`.
   - En el script que corre Electron no puede haber `await` arriba de todo: Electron no se pone "listo" hasta que el archivo termina de cargar, y se cuelga.
   - Ícono: `packages/desktop/build/icono.ico`, el menú en chiquito (rectángulo del cuerpo y dos cuadros, colores del tema). Lo dibuja `scripts/pc/icono.mjs`, sin dependencias; se puede reemplazar por otro `.ico` con el mismo nombre.
   - Para probar sin tocar el Escritorio: `GER_ACCESO_DIRECTO_DIR=<carpeta>`.
+
+### Tareas y Objetivos (09/12/2026)
+Dos áreas que pidió Ger, fuera de las fases. Prefijos `A` (t**A**reas: la `T` es de Trabajo) y `O`; van 7.ª y 8.ª en el menú.
+- **Resumen de la mañana, de todas las áreas**: ahora lo arma `scheduler.ts`, no Calendario. Cada `areas/<area>/avisos.ts` exporta `defineAvisos({ pendientes?, resumen? })`: `resumen(db, hoy, now)` da las líneas de esa área para hoy (vacío = nada). El resumen junta las partes en el orden de las áreas, separadas por un renglón en blanco, bajo `☀️ ¡Buen día! Hoy, <día> dd/mm:`; si ninguna tiene nada, no se manda. Una vez por día, desde las 07:00; lo enviado queda en `resumenes_enviados` (migración común `008_resumen_manana.sql`: pasa ahí lo de `calendario_resumenes` y la borra). Calendario da los eventos del día; Tareas, las que vencen hoy; Objetivos, los que tienen la fecha límite hoy (con cuánto llevan). **Gas y Sobre mí**: sumar su parte con `resumen` en su `avisos.ts` (tema de estudio, invitación al diario).
+- **Bot, genérico**:
+  - Un comando puede contestar sin crear un registro: su función en `records.ts` devuelve `{ answer }` (`CommandAnswer`), como las listas `tareas` y `objetivos`. `runCommand` (`records/service.ts`) corre cualquier comando; `createRecord` lo usa y exige que dé un registro.
+  - `RecordView.action`: el verbo de la confirmación (`✅ 📝 A1 hecha: …`, `✅ 🎯 O2 + $ 50.000: …`). Sin él, `guardado`.
+  - **Comandos sin campos** (`tareas`, `objetivos`): con la palabra sola se hacen (no muestran el formato); con algo después, error "Va sola, sin nada después" más su pista (`errorHint`: "Para anotar una, en singular…"). Como pie de foto no cuentan.
+  - Un `NotFoundError` de un comando contesta `⚠️ No existe la tarea A9.` (antes era un error inesperado).
+  - Una fecha `skippable` que parece fecha pero no existe (`31/02`) da error de fecha, en vez de irse a la nota.
+  - `compareDeadlines` (con fecha primero, de la más vieja a la más nueva; después sin fecha; a igual fecha, por código) y `textoVence` (`venció el 05/12`, `vence hoy`, `vence mañana`, `vence el sábado 12/12` si falta menos de una semana) están en `shared/src/dates.ts`: los usan las dos áreas.
+- **Tareas** (`A`): tabla `tareas` (migración `009`): qué, nota, fecha límite (opcional) y `hecha` (la fecha, o vacía = pendiente).
+  - **Bot**: `tarea qué - fecha límite - nota`. La fecha se puede saltear (`tarea llamar a Juan - por el presupuesto` va a la nota) y es `future` (sin año, una fecha pasada es la del año que viene). `hecha A3` (o `hecho`) la marca con la fecha de hoy y dice cuántas quedan; si ya estaba, lo avisa. `tareas` (o `pendientes`) lista las pendientes (hasta 30), con ⚠️ en las vencidas. Volver a pendiente: `editar A3 hecha -`.
+  - **API** (`/areas/tareas/`): `GET/POST /tareas` (`{ pendientes, hechas }`), `GET/PATCH/DELETE /tareas/:code`, `POST /tareas/:code/hecha` (con la fecha del núcleo). Volver a pendiente: `PATCH { hecha: null }`.
+  - **PC**: anotar rápido (escribir y Enter) o "+ Con fecha o nota"; pendientes agrupadas en Vencidas (en rojo), Vencen hoy, Con fecha y Sin fecha, con un círculo para marcarla; las hechas aparte (15, y "Ver todas"), con el ✓ para deshacer. Editar tiene las fotos.
+- **Objetivos** (`O`): tabla `objetivos` (migración `010`): tipo (`personal` o `plata`), qué, nota, fecha límite, meta y lo juntado (centavos, solo en los de plata: lo asegura un `CHECK`) y `cumplido` (la fecha).
+  - **Bot**: `objetivo correr 10 km - 31/3` (personal); `ahorrar 500.000 - vacaciones - 31/3` (también `juntar` y `objetivo de plata`): primero cuánto y después para qué, como en `gasté`. `sumé 50.000 - O2` (también `sumar`, `ahorré`, `junté`): sin código va al único de plata en curso; si hay más de uno, pregunta a cuál. Al llegar a la meta pregunta "¿Lo marco como cumplido?" (pregunta de seguimiento: `sí`/`no`). `cumplí O1` (o `cumplido`). `objetivos` lista los en curso con cuánto llevan.
+  - Un personal no lleva meta ni plata (si se mandan, es error); al pasar uno de plata a personal se borran.
+  - **API** (`/areas/objetivos/`): `GET/POST /objetivos` (`{ enCurso, cumplidos }`), `GET/PATCH/DELETE /objetivos/:code`, `POST /objetivos/:code/sumar { monto }`, `POST /objetivos/:code/cumplido`. Volver a en curso: `PATCH { cumplido: null }`.
+  - **PC**: totales (en curso, cumplidos y la plata juntada en los de plata en curso), "+ Objetivo personal" y "+ Objetivo de plata", tarjetas con la barra (verde al llegar a la meta, y ahí se destaca "✓ Cumplido"), "+ Sumar", y los cumplidos abajo con "Volver a en curso".
+- **PC, genérico**: componente base `Meter` (barra de cuánto va de cuánto; la usan las Cuotas de Finanzas y Objetivos). Menú de 8 cuadros en dos filas de 4: el cuerpo ocupa un tercio del ancho (antes, dos quintos) y los cuadros tienen menos relleno; así se ve bien a 1280×820 y a 960 px. Íconos `tareas.svg` y `objetivos.svg`.
+- **Migraciones**: la próxima libre es `011`.

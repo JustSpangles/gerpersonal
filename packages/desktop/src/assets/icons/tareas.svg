@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Tareas: una lista con tildes en un portapapeles -->
+  <rect x="11" y="10" width="42" height="48" rx="6" />
+  <rect x="22" y="5" width="20" height="10" rx="3" fill="currentColor" stroke="none" />
+  <path d="M19 28 l4 4 l7 -8" />
+  <line x1="35" y1="28" x2="45" y2="28" />
+  <path d="M19 43 l4 4 l7 -8" />
+  <line x1="35" y1="43" x2="45" y2="43" />
+</svg>

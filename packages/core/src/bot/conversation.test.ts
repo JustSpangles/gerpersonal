@@ -3,6 +3,8 @@ import { afterAll, expect, it } from 'vitest';
 import { listEventos } from '../areas/calendario/service.ts';
 import { listMovimientos } from '../areas/finanzas/service.ts';
 import { listEjercicios, listPesos, listProgreso } from '../areas/gimnasio/service.ts';
+import { listObjetivos } from '../areas/objetivos/service.ts';
+import { listTareas } from '../areas/tareas/service.ts';
 import { listAttachments } from '../records/service.ts';
 import { createTestBot, JPG, OTRO, plain, TEST_NOW } from './testing.ts';
 import type { IncomingMessage, OutgoingMessage } from './types.ts';
@@ -127,6 +129,28 @@ it('conversación de ejemplo (ver conversacion-ejemplo.md)', async () => {
   await send('gasté 500 - kiosco');
   await send('ver E1');
 
+  section('Tareas');
+  await send('tarea');
+  await send('tarea comprar cables - 20/12');
+  await send('tarea llamar al plomero - mañana - por la pérdida del baño');
+  await send('tarea ordenar el taller');
+  await send('tarea pagar el gas - 15/11/26');
+  await send('tareas');
+  await send('hecha A1');
+  await send('hecha A1');
+  await send('tareas de la casa');
+
+  section('Objetivos');
+  await send('objetivo correr 10 km - 31/3');
+  await send('ahorrar 500.000 - vacaciones en Bariloche - 31/1');
+  await send('sumé 150.000');
+  await send('ahorrar 2.000.000 - auto');
+  await send('sumé 50.000');
+  await send('ahorré 350.000 - O2');
+  await send('sí');
+  await send('cumplí O1');
+  await send('objetivos');
+
   section('Otras cosas');
   await send('hola!');
   await send('');
@@ -157,6 +181,20 @@ it('conversación de ejemplo (ver conversacion-ejemplo.md)', async () => {
   ]);
   expect(listPesos(t.ctx.db).map((p) => p.code)).toEqual(['G4']);
   expect(listProgreso(t.ctx.db).map((p) => [p.code, p.fotos.length])).toEqual([['G5', 1]]);
+  const tareas = listTareas(t.ctx.db);
+  expect(tareas.pendientes.map((a) => [a.code, a.titulo, a.limite, a.nota])).toEqual([
+    ['A4', 'pagar el gas', '2026-11-15', null],
+    ['A2', 'llamar al plomero', '2026-11-20', 'por la pérdida del baño'],
+    ['A3', 'ordenar el taller', null, null],
+  ]);
+  expect(tareas.hechas.map((a) => [a.code, a.hecha])).toEqual([['A1', '2026-11-19']]);
+  const objetivos = listObjetivos(t.ctx.db);
+  expect(objetivos.enCurso.map((o) => [o.code, o.tipo, o.meta, o.progreso])).toEqual([['O3', 'plata', 200000000, 0]]);
+  // El último que se cumplió, primero.
+  expect(objetivos.cumplidos.map((o) => [o.code, o.progreso, o.cumplido])).toEqual([
+    ['O1', 0, '2026-11-19'],
+    ['O2', 50000000, '2026-11-19'],
+  ]);
   expect(t.errors).toEqual([]);
 
   await expect(`${lines.join('\n')}\n`).toMatchFileSnapshot('./conversacion-ejemplo.md');

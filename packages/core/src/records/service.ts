@@ -66,6 +66,24 @@ export function getRecord(ctx: RecordsContext, code: string): FoundRecord {
   return found;
 }
 
+/** Lo que dejó un comando: el registro que creó o marcó, o lo que contesta (`tareas`). */
+export type CommandOutcome = FoundRecord | { area: AreaDefinition; answer: string };
+
+/** Hace un comando de un área (los valores los valida el servicio del área). */
+export function runCommand(
+  ctx: RecordsContext,
+  areaId: string,
+  commandId: string,
+  values: FieldValues,
+  now: Date = new Date(),
+): CommandOutcome {
+  const found = ctx.records.forArea(areaId);
+  const run = found?.records.commands[commandId];
+  if (!found || !run) throw new Error(`El área "${areaId}" no tiene el comando "${commandId}"`);
+  const result = run(ctx.db, values, now);
+  return 'answer' in result ? { area: found.area, answer: result.answer } : { area: found.area, record: result };
+}
+
 /** Crea un registro con un comando de un área (los valores los valida el servicio del área). */
 export function createRecord(
   ctx: RecordsContext,
@@ -74,10 +92,9 @@ export function createRecord(
   values: FieldValues,
   now: Date = new Date(),
 ): FoundRecord {
-  const found = ctx.records.forArea(areaId);
-  const create = found?.records.commands[commandId];
-  if (!found || !create) throw new Error(`El área "${areaId}" no tiene el comando "${commandId}"`);
-  return { area: found.area, record: create(ctx.db, values, now) };
+  const outcome = runCommand(ctx, areaId, commandId, values, now);
+  if (!('record' in outcome)) throw new Error(`El comando "${commandId}" de "${areaId}" no crea un registro`);
+  return outcome;
 }
 
 /** Cambia uno o más campos de un registro de cualquier área. */

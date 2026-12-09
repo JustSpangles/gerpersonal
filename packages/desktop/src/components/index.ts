@@ -6,6 +6,7 @@ export { Card } from './Card.tsx';
 export { ConfirmDelete } from './ConfirmDelete.tsx';
 export { Dialog } from './Dialog.tsx';
 export { EmptyState } from './EmptyState.tsx';
+export { Meter } from './Meter.tsx';
 export { PageHeader } from './PageHeader.tsx';
 export { Photo } from './Photo.tsx';
 export { RecordForm } from './RecordForm.tsx';

@@ -19,11 +19,11 @@ import { NotFoundError, ValidationError } from '../records/errors.ts';
 import { PHOTO_TYPES, type MediaStore } from '../records/media.ts';
 import {
   attachPhoto,
-  createRecord,
   deleteRecord,
   findRecord,
   listAttachments,
   normalizeCode,
+  runCommand as runAreaCommand,
   updateRecord,
   type FoundRecord,
   type RecordsContext,
@@ -110,12 +110,15 @@ export function createBot(deps: BotDeps): Bot {
   // --- Comandos de las áreas ---------------------------------------------------
 
   /**
+   * Hace un comando de un área. `created` es el registro que creó o marcó
+   * (`hecha A3`); un comando que solo contesta (`tareas`) no tiene.
    * @param withPhoto viene como pie de una foto: así un comando sin campos
    * obligatorios (`progreso`) se crea aunque no tenga nada más escrito.
    */
   function runCommand(match: CommandMatch, withPhoto = false): { reply: string; created?: FoundRecord; followUp?: FollowUp } {
     const format = commandHelp(match.area, match.command, match.keyword);
-    if (match.args === '' && !withPhoto) return { reply: format };
+    // Solo la palabra clave: el formato. Salvo un comando sin campos (`tareas`), que se hace así.
+    if (match.args === '' && !withPhoto && writtenFields(match.command).length > 0) return { reply: format };
     if (match.command.requiresPhoto && !withPhoto) return { reply: `${msg.needsPhoto(match.keyword)}\n\n${format}` };
 
     // Los errores, la pista del comando (si tiene) y el formato entero.
@@ -131,12 +134,15 @@ export function createBot(deps: BotDeps): Bot {
     const parsed = parseCommandArgs(match.command, match.args, at);
     if (!parsed.ok) return { reply: problem(parsed.errors) };
     try {
-      const created = createRecord(ctx, match.area.id, match.command.id, parsed.values, at);
-      const followUp = created.record.followUp;
-      if (!followUp) return { reply: msg.saved(created), created };
-      return { reply: `${msg.saved(created)}\n\n${followUp.question}`, created, followUp };
+      const outcome = runAreaCommand(ctx, match.area.id, match.command.id, parsed.values, at);
+      if ('answer' in outcome) return { reply: outcome.answer };
+      const followUp = outcome.record.followUp;
+      if (!followUp) return { reply: msg.saved(outcome), created: outcome };
+      return { reply: `${msg.saved(outcome)}\n\n${followUp.question}`, created: outcome, followUp };
     } catch (error) {
       if (error instanceof ValidationError) return { reply: problem(error.fields) };
+      // Un comando que marca un registro que no existe (`hecha A9`).
+      if (error instanceof NotFoundError) return { reply: msg.notFoundError(error) };
       throw error;
     }
   }
@@ -241,9 +247,10 @@ export function createBot(deps: BotDeps): Bot {
     const code = normalizeCode(caption);
     if (code) return attach(code, photo);
 
-    // Un comando que pide campos, solo (`gasté`), no alcanza para crear nada.
+    // Un comando que pide campos, solo (`gasté`), no alcanza para crear nada. Uno sin campos (`tareas`) no crea nada.
     const command = matchCommand(caption);
-    if (command && (command.args !== '' || !writtenFields(command.command).some(isRequired))) {
+    const fields = command ? writtenFields(command.command) : [];
+    if (command && fields.length > 0 && (command.args !== '' || !fields.some(isRequired))) {
       const result = runCommand(command, true);
       if (!result.created) return `${result.reply}\n\n${msg.photoAfterError}`;
       return `${result.reply}\n${attach(result.created.record.code, photo)}`;

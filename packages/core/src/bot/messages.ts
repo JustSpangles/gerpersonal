@@ -123,7 +123,7 @@ export const borrarHelp = (ex: Examples) =>
 // --- Registros -----------------------------------------------------------------
 
 export const saved = ({ area, record }: FoundRecord) =>
-  `✅ ${area.emoji} ${record.code} guardado: ${summary(record)}${record.notice ? `
+  `✅ ${area.emoji} ${record.code} ${record.action ?? 'guardado'}: ${summary(record)}${record.notice ? `
 ${record.notice}` : ''}`;
 
 export function recordDetail({ area, record }: FoundRecord, photoCount: number): string {
@@ -177,6 +177,9 @@ export const deleteExpired = (code: string) =>
 export const nothingToConfirm = '🤔 No tenía nada para confirmar.';
 
 export const notFound = (code: string) => `⚠️ No existe el registro ${code}.`;
+
+/** El mensaje de un servicio que no encontró lo que le pidieron (`No existe la tarea A9`). */
+export const notFoundError = (error: Error) => `⚠️ ${error.message}.`;
 
 export const notACode = (text: string, ex: Examples) =>
   `⚠️ «${short(text)}» no es un código. Los códigos son una letra y un número, como ${ex.code}.`;

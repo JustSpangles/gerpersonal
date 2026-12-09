@@ -18,6 +18,11 @@ export interface RecordView {
   /** Campos del registro, en orden (un área puede tener registros de varios tipos). */
   fields: readonly FieldDefinition[];
   values: FieldValues;
+  /**
+   * Lo que se hizo, para la confirmación del bot en vez de `guardado`: un
+   * comando que marca un registro que ya existía (`✅ 📝 A3 hecha: …`).
+   */
+  action?: string;
   /** Un aviso que va debajo de la confirmación del bot (p. ej. un récord nuevo en Gimnasio). */
   notice?: string;
   /** Una pregunta que el bot hace después de crearlo y cuya respuesta lo completa (p. ej. el aviso de un evento). */
@@ -47,6 +52,18 @@ export interface FollowUpAnswer {
 /** Crea un registro con los valores de un comando del bot (ya interpretados, con los fijos incluidos). */
 export type CreateFromCommand = (db: Db, values: FieldValues, now: Date) => RecordView;
 
+/** Lo que contesta un comando que no crea ni marca un registro (`tareas`: la lista de las pendientes). */
+export interface CommandAnswer {
+  answer: string;
+}
+
+/**
+ * Hace un comando del bot con sus valores (ya interpretados, con los fijos
+ * incluidos): crea un registro, marca uno que ya existe (`hecha A3`, con
+ * `action`) o contesta algo (`tareas`).
+ */
+export type CommandHandler = (db: Db, values: FieldValues, now: Date) => RecordView | CommandAnswer;
+
 export interface AreaRecords {
   /** El registro con ese código, o `null` si no existe. */
   find(db: Db, code: string): RecordView | null;
@@ -54,8 +71,8 @@ export interface AreaRecords {
   update(db: Db, code: string, patch: FieldValues, now: Date): RecordView;
   /** Borra el registro y lo devuelve. Sus fotos las borra la capa genérica. */
   delete(db: Db, code: string): RecordView;
-  /** Una función por cada comando del área: id del comando → crear el registro. */
-  commands: Readonly<Record<string, CreateFromCommand>>;
+  /** Una función por cada comando del área: id del comando → hacerlo (casi siempre, crear el registro). */
+  commands: Readonly<Record<string, CommandHandler>>;
 }
 
 /** Solo da tipos a `records.ts`. */

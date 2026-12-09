@@ -2,7 +2,7 @@ import { formatDate, formatMoney } from '@ger/shared';
 import type { AgendarCuotasResponse } from '@ger/shared/areas/calendario/eventos.ts';
 import type { CuotasResponse, PlanCuotas } from '@ger/shared/areas/finanzas/movimientos.ts';
 import { useState } from 'react';
-import { Button, Card } from '../../components/index.ts';
+import { Button, Card, Meter } from '../../components/index.ts';
 import { useCore } from '../../core/CoreProvider.tsx';
 import { areaRoute, navigate } from '../../router.ts';
 import styles from './Cuotas.module.css';
@@ -105,16 +105,7 @@ function Plan({ plan }: { plan: PlanCuotas }) {
         </span>
       </div>
       {plan.total !== null ? (
-        <div
-          className={styles.track}
-          role="meter"
-          aria-label={`Cuotas de ${plan.concepto}`}
-          aria-valuemin={0}
-          aria-valuemax={plan.total}
-          aria-valuenow={plan.ultima}
-        >
-          <span className={styles.bar} style={{ width: `${(plan.ultima / plan.total) * 100}%` }} />
-        </div>
+        <Meter value={plan.ultima} max={plan.total} label={`Cuotas de ${plan.concepto}`} />
       ) : (
         <p className={styles.unknown}>
           No sé de cuántas cuotas es: editá {ultimoCodigo} y completá la cuota (por ejemplo, {plan.ultima} de 12).

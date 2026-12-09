@@ -26,6 +26,18 @@ En WhatsApp, `*así*` se ve en **negrita** y `_así_` en _cursiva_.
 📅 *Calendario*
 • *agendar* (agendá): agendar algo
 
+📝 *Tareas*
+• *tarea*: anotar una tarea
+• *hecha* (hecho): marcar una tarea como hecha
+• *tareas* (pendientes): ver las tareas pendientes
+
+🎯 *Objetivos*
+• *objetivo*: anotar un objetivo personal
+• *ahorrar* (juntar, objetivo de plata): anotar un objetivo de plata
+• *sumé* (sumar, ahorré, junté): sumar plata a un objetivo
+• *cumplí* (cumplido): marcar un objetivo como cumplido
+• *objetivos*: ver los objetivos en curso
+
 🔧 *Con cualquier registro*
 • *ver* F14: muestra el registro y sus fotos
 • *editar* F14 monto - 1.500: corrige un campo
@@ -465,6 +477,151 @@ Qué: cenar con papá
 Mensaje: acordate de comprar papas
 Aviso: 7 y 3 días antes
 _Para corregir: editar E1 campo - valor_
+```
+
+## Tareas
+
+**Ger:** `tarea`
+
+```
+📝 *Anotar una tarea*
+tarea qué - fecha límite - nota
+• Qué: ej.: comprar cables
+• Fecha límite: opcional. Ej.: 20/12 o mañana
+• Nota: opcional
+Ejemplo: tarea comprar cables - 20/12
+```
+
+**Ger:** `tarea comprar cables - 20/12`
+
+```
+✅ 📝 A1 guardado: comprar cables · fecha límite 20/12
+```
+
+**Ger:** `tarea llamar al plomero - mañana - por la pérdida del baño`
+
+```
+✅ 📝 A2 guardado: llamar al plomero · fecha límite 20/11 · por la pérdida del baño
+```
+
+**Ger:** `tarea ordenar el taller`
+
+```
+✅ 📝 A3 guardado: ordenar el taller
+```
+
+**Ger:** `tarea pagar el gas - 15/11/26`
+
+```
+✅ 📝 A4 guardado: pagar el gas · fecha límite 15/11
+```
+
+**Ger:** `tareas`
+
+```
+📝 *Tareas pendientes* (4)
+• A4 pagar el gas · ⚠️ venció el 15/11
+• A2 llamar al plomero · vence mañana
+• A1 comprar cables · vence el 20/12
+• A3 ordenar el taller
+_Cuando hagas una: hecha A4_
+```
+
+**Ger:** `hecha A1`
+
+```
+✅ 📝 A1 hecha: comprar cables · fecha límite 20/12
+📝 Te quedan 3 pendientes (1 vencida). Para verlas: tareas
+```
+
+**Ger:** `hecha A1`
+
+```
+✅ 📝 A1 ya estaba hecha: comprar cables · fecha límite 20/12 · hecha 19/11
+```
+
+**Ger:** `tareas de la casa`
+
+```
+⚠️ Va sola, sin nada después
+💡 Para anotar una, en singular: tarea comprar pan
+
+📝 *Ver las tareas pendientes*
+tareas
+Ejemplo: tareas
+_También sirve: pendientes_
+```
+
+## Objetivos
+
+**Ger:** `objetivo correr 10 km - 31/3`
+
+```
+✅ 🎯 O1 guardado: Personal · correr 10 km · fecha límite 31/03
+```
+
+**Ger:** `ahorrar 500.000 - vacaciones en Bariloche - 31/1`
+
+```
+✅ 🎯 O2 guardado: De plata · vacaciones en Bariloche · meta $ 500.000 · fecha límite 31/01
+💡 Cuando juntes algo: sumé 50.000 - O2
+```
+
+**Ger:** `sumé 150.000`
+
+```
+✅ 🎯 O2 + $ 150.000: vacaciones en Bariloche
+🎯 $ 150.000 de $ 500.000 (30 %) · faltan $ 350.000
+```
+
+**Ger:** `ahorrar 2.000.000 - auto`
+
+```
+✅ 🎯 O3 guardado: De plata · auto · meta $ 2.000.000
+💡 Cuando juntes algo: sumé 50.000 - O3
+```
+
+**Ger:** `sumé 50.000`
+
+```
+⚠️ Objetivo: tenés más de uno de plata en curso (O2 vacaciones en Bariloche, O3 auto): decime a cuál
+
+🎯 *Sumar plata a un objetivo*
+sumé monto - objetivo
+• Monto: cuánto sumás. Ej.: 50.000
+• Objetivo: opcional. El código del objetivo, ej.: O2. Si tenés uno solo de plata en curso, no hace falta
+Ejemplo: sumé 50.000 - O2
+_También sirve: sumar, ahorré, junté_
+```
+
+**Ger:** `ahorré 350.000 - O2`
+
+```
+✅ 🎯 O2 + $ 350.000: vacaciones en Bariloche
+🎯 $ 500.000 de $ 500.000 (100 %) · ¡llegaste a la meta!
+
+🏁 ¿Lo marco como cumplido? Respondé *sí* o *no*.
+```
+
+**Ger:** `sí`
+
+```
+🎉 O2: ¡objetivo cumplido!
+```
+
+**Ger:** `cumplí O1`
+
+```
+✅ 🎯 O1 cumplido: correr 10 km
+🎉 ¡Bien ahí! Te queda 1 en curso.
+```
+
+**Ger:** `objetivos`
+
+```
+🎯 *Objetivos en curso* (1)
+• O3 auto · $ 0 de $ 2.000.000 (0 %)
+_Cuando cumplas uno: cumplí O3_
 ```
 
 ## Otras cosas

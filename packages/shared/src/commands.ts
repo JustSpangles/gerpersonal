@@ -105,6 +105,7 @@ export function parseCommandArgs(command: CommandDefinition, args: string, now: 
   const fields = writtenFields(command);
   // Un guion pegado a la palabra clave (`agendar - 19/12 - …`) no es un campo vacío: se ignora.
   const parts = splitFields(args.replace(/^\s*[-–—](?=\s)/, ''));
+  if (fields.length === 0 && parts.length > 0) return { ok: false, errors: { _: 'va sola, sin nada después' } };
   if (parts.length > fields.length) {
     return {
       ok: false,
@@ -148,9 +149,14 @@ export function parseCommandArgs(command: CommandDefinition, args: string, now: 
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, values };
 }
 
-/** Un número es de un campo numérico aunque esté fuera de rango: ahí el error se avisa, no se saltea. */
+/**
+ * Un número es de un campo numérico aunque esté fuera de rango, y `31/02` es
+ * de un campo fecha aunque no exista: ahí el error se avisa, no se saltea.
+ */
 function looksLikeItsType(field: FieldDefinition, text: string): boolean {
-  return (field.type === 'int' || field.type === 'number') && /^-?\d+(?:[.,]\d+)?$/.test(text.trim());
+  if (field.type === 'int' || field.type === 'number') return /^-?\d+(?:[.,]\d+)?$/.test(text.trim());
+  if (field.type === 'date') return /^\d{1,4}[/.-]\d{1,2}(?:[/.-]\d{1,4})?$/.test(text.trim());
+  return false;
 }
 
 // --- Mensaje de formato ---------------------------------------------------------

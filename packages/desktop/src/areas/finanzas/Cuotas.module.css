@@ -74,21 +74,6 @@
   font-weight: var(--font-weight-normal);
 }
 
-/* Cuántas cuotas van de cuántas: un medidor del color de acento. */
-.track {
-  height: 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-alt);
-  overflow: hidden;
-}
-
-.bar {
-  display: block;
-  height: 100%;
-  border-radius: var(--radius-pill);
-  background: var(--color-accent);
-}
-
 .details {
   display: flex;
   flex-wrap: wrap;

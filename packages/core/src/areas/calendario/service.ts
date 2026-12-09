@@ -297,11 +297,3 @@ export function marcarAvisoEnviado(db: Db, eventoId: number, dias: number, now: 
     now.toISOString(),
   );
 }
-
-export function resumenEnviado(db: Db, fecha: string): boolean {
-  return db.prepare('SELECT 1 FROM calendario_resumenes WHERE fecha = ?').get(fecha) !== undefined;
-}
-
-export function marcarResumenEnviado(db: Db, fecha: string, now: Date): void {
-  db.prepare('INSERT OR IGNORE INTO calendario_resumenes (fecha, enviado_at) VALUES (?, ?)').run(fecha, now.toISOString());
-}

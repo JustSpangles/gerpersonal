@@ -173,3 +173,33 @@ export function formatMonth(month: string): string {
 export function formatMonthShort(month: string): string {
   return MESES[Number(month.slice(5, 7)) - 1]!.slice(0, 3);
 }
+
+/**
+ * Para ordenar cosas con fecha límite opcional (tareas, objetivos): las que
+ * tienen fecha primero, de la más vieja a la más nueva (así las vencidas
+ * quedan arriba), y después las que no. A igual fecha, por el número del
+ * código: el orden en que se anotaron.
+ */
+export function compareDeadlines(a: { code: string; limite: string | null }, b: { code: string; limite: string | null }): number {
+  const numero = (code: string) => Number(code.slice(1));
+  if (a.limite !== b.limite) {
+    if (a.limite === null) return 1;
+    if (b.limite === null) return -1;
+    return a.limite.localeCompare(b.limite);
+  }
+  return numero(a.code) - numero(b.code);
+}
+
+/**
+ * Cuándo vence, en palabras: `venció el 05/12`, `vence hoy`, `vence mañana`,
+ * `vence el viernes 18/12` (en la semana) o `vence el 24/12`. `null` si no tiene fecha.
+ */
+export function textoVence(limite: string | null, hoy: string): string | null {
+  if (!limite) return null;
+  const dias = daysBetween(hoy, limite);
+  if (dias < 0) return dias === -1 ? 'venció ayer' : `venció el ${formatDate(limite)}`;
+  if (dias === 0) return 'vence hoy';
+  if (dias === 1) return 'vence mañana';
+  if (dias < 7) return `vence el ${weekday(limite)} ${formatDate(limite)}`;
+  return `vence el ${formatDate(limite)}`;
+}

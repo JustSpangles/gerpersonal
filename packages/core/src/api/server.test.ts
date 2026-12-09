@@ -43,6 +43,8 @@ describe('API base', () => {
       'alimentacion',
       'calendario',
       'sobre-mi',
+      'tareas',
+      'objetivos',
     ]);
   });
 

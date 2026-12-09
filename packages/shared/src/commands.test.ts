@@ -181,6 +181,27 @@ describe('interpretar los campos de un comando', () => {
       errors: { cantidad: 'tiene que ser poco, normal o mucho', hambre: 'tiene que ser 10 o menos' },
     });
   });
+
+  it('una fecha que se puede saltear: si no es fecha es la nota, pero una fecha mal escrita se avisa', () => {
+    const tarea = registry.get('tareas')!.commands.find((c) => c.id === 'tarea')!;
+    expect(parseCommandArgs(tarea, 'comprar cables - 20/12', NOW)).toEqual({ ok: true, values: { titulo: 'comprar cables', limite: '2026-12-20' } });
+    expect(parseCommandArgs(tarea, 'llamar a Juan - por el presupuesto', NOW)).toEqual({
+      ok: true,
+      values: { titulo: 'llamar a Juan', nota: 'por el presupuesto' },
+    });
+    // Sin año, una fecha límite que ya pasó es la del año que viene.
+    expect(parseCommandArgs(tarea, 'renovar el registro - 5/1 - con turno', NOW)).toEqual({
+      ok: true,
+      values: { titulo: 'renovar el registro', limite: '2027-01-05', nota: 'con turno' },
+    });
+    expect(parseCommandArgs(tarea, 'pagar - 31/02', NOW)).toEqual({ ok: false, errors: { limite: expect.stringContaining('no es una fecha válida') } });
+  });
+
+  it('un comando sin campos va solo', () => {
+    const pendientes = registry.get('tareas')!.commands.find((c) => c.id === 'pendientes')!;
+    expect(parseCommandArgs(pendientes, '', NOW)).toEqual({ ok: true, values: {} });
+    expect(parseCommandArgs(pendientes, 'comprar pan', NOW)).toEqual({ ok: false, errors: { _: 'va sola, sin nada después' } });
+  });
 });
 
 describe('mensaje de formato', () => {

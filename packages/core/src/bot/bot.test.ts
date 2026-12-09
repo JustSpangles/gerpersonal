@@ -394,6 +394,99 @@ describe('agendar y la pregunta del aviso', () => {
   });
 });
 
+describe('tareas', () => {
+  it('anota con o sin fecha límite (si no es fecha, es la nota)', async () => {
+    expect(await t.say('tarea comprar cables - 20/12')).toBe('✅ 📝 A1 guardado: comprar cables · fecha límite 20/12');
+    expect(await t.say('tarea llamar a Juan - por el presupuesto')).toBe('✅ 📝 A2 guardado: llamar a Juan · por el presupuesto');
+    expect(await t.say('tarea pagar - 31/02')).toContain('⚠️ Fecha límite: no es una fecha válida');
+  });
+
+  it('«tareas» sola muestra las pendientes, las vencidas arriba; con algo después, explica', async () => {
+    expect(await t.say('tareas')).toBe('📝 No tenés tareas pendientes 🎉\n_Para anotar una: tarea comprar cables - 20/12_');
+    await t.send('tarea ordenar el taller');
+    await t.send('tarea comprar cables - 20/11');
+    await t.send('tarea pagar el gas - 2026-11-10');
+    expect(await t.say('pendientes')).toBe(
+      [
+        '📝 *Tareas pendientes* (3)',
+        '• A3 pagar el gas · ⚠️ venció el 10/11',
+        '• A2 comprar cables · vence mañana',
+        '• A1 ordenar el taller',
+        '_Cuando hagas una: hecha A3_',
+      ].join('\n'),
+    );
+    const plural = await t.say('tareas comprar pan');
+    expect(plural).toContain('⚠️ Va sola, sin nada después');
+    expect(plural).toContain('💡 Para anotar una, en singular: tarea comprar pan');
+  });
+
+  it('hecha: la marca, dice cuántas quedan; con el número solo también; si ya estaba, lo dice', async () => {
+    await t.send('tarea comprar cables - 20/12');
+    await t.send('tarea pagar el gas - 2026-11-10');
+    expect(await t.say('hecha A1')).toBe(
+      '✅ 📝 A1 hecha: comprar cables · fecha límite 20/12\n📝 Te queda 1 pendiente (1 vencida). Para verlas: tareas',
+    );
+    expect(await t.say('hecho 2')).toBe('✅ 📝 A2 hecha: pagar el gas · fecha límite 10/11\n🎉 ¡No te queda ninguna pendiente!');
+    expect(await t.say('hecha a1')).toBe('✅ 📝 A1 ya estaba hecha: comprar cables · fecha límite 20/12 · hecha 19/11');
+    expect(await t.say('hecha A9')).toBe('⚠️ No existe la tarea A9.');
+    expect(await t.say('hecha F1')).toBe('⚠️ No existe la tarea F1.');
+  });
+
+  it('una foto con «hecha A1» de pie la marca y le guarda la foto', async () => {
+    await t.send('tarea arreglar la canilla');
+    expect(await t.say('', photo('hecha A1'))).toContain('📎 Foto guardada en A1.');
+    expect(listAttachments(t.ctx.db, 'A1')).toHaveLength(1);
+    // `tareas` no crea nada: la foto pregunta de qué registro es.
+    expect(await t.say('', photo('tareas'))).toContain('¿De qué registro es la foto?');
+  });
+
+  it('editar: vaciar «hecha» la vuelve a pendiente', async () => {
+    await t.send('tarea comprar cables');
+    await t.send('hecha A1');
+    expect(await t.say('editar A1 hecha -')).toBe('✏️ 📝 A1 corregido · Hecha: 19/11 → —\ncomprar cables');
+  });
+});
+
+describe('objetivos', () => {
+  it('personales y de plata; «objetivos» muestra los en curso', async () => {
+    expect(await t.say('objetivo correr 10 km - 31/3')).toBe('✅ 🎯 O1 guardado: Personal · correr 10 km · fecha límite 31/03');
+    expect(await t.say('ahorrar 500.000 - vacaciones')).toBe(
+      '✅ 🎯 O2 guardado: De plata · vacaciones · meta $ 500.000\n💡 Cuando juntes algo: sumé 50.000 - O2',
+    );
+    expect(await t.say('ahorrar vacaciones - 500.000')).toContain('💡 Primero va cuánto y después para qué');
+    expect(await t.say('objetivos')).toBe(
+      [
+        '🎯 *Objetivos en curso* (2)',
+        '• O1 correr 10 km · vence el 31/03',
+        '• O2 vacaciones · $ 0 de $ 500.000 (0 %)',
+        '_Cuando cumplas uno: cumplí O1_',
+      ].join('\n'),
+    );
+  });
+
+  it('sumé: al único de plata sin decir cuál; al llegar a la meta pregunta si lo marca cumplido', async () => {
+    await t.send('objetivo correr 10 km');
+    expect(await t.say('sumé 100')).toBe(
+      '⚠️ Objetivo: no tenés objetivos de plata en curso\n\n' + (await t.say('sumé')),
+    );
+    await t.send('ahorrar 500.000 - vacaciones');
+    expect(await t.say('ahorré 200.000')).toBe('✅ 🎯 O2 + $ 200.000: vacaciones\n🎯 $ 200.000 de $ 500.000 (40 %) · faltan $ 300.000');
+    expect(await t.say('sumé 300.000 - O2')).toBe(
+      '✅ 🎯 O2 + $ 300.000: vacaciones\n🎯 $ 500.000 de $ 500.000 (100 %) · ¡llegaste a la meta!\n\n🏁 ¿Lo marco como cumplido? Respondé *sí* o *no*.',
+    );
+    expect(await t.say('sí')).toBe('🎉 O2: ¡objetivo cumplido!');
+    expect(await t.say('sumé 100 - O1')).toContain('⚠️ Objetivo: O1 es un objetivo personal: no lleva plata');
+  });
+
+  it('cumplí: lo marca y dice cuántos quedan; si ya estaba, lo dice', async () => {
+    await t.send('objetivo correr 10 km');
+    await t.send('objetivo leer 12 libros');
+    expect(await t.say('cumplí O1')).toBe('✅ 🎯 O1 cumplido: correr 10 km\n🎉 ¡Bien ahí! Te queda 1 en curso.');
+    expect(await t.say('cumplido 1')).toBe('✅ 🎯 O1 ya estaba cumplido: Personal · correr 10 km · cumplido 19/11');
+    expect(await t.say('cumplí O7')).toBe('⚠️ No existe el objetivo O7.');
+  });
+});
+
 describe('código en los mensajes del bot', () => {
   it('lo busca en la primera línea', () => {
     expect(codeInBotMessage('✅ 💰 F14 guardado: Gasto · $ 1.500')).toBe('F14');

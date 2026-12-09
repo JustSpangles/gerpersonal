@@ -18,7 +18,7 @@ function area(overrides: Partial<AreaDefinitionInput> = {}): AreaDefinitionInput
 const mod = (definition: unknown) => ({ default: definition });
 
 describe('registro de áreas', () => {
-  it('descubre las 7 áreas del proyecto, ordenadas', async () => {
+  it('descubre las 9 áreas del proyecto, ordenadas', async () => {
     const registry = await loadAreaRegistry();
     expect(registry.all.map((a) => a.id)).toEqual([
       'salud',
@@ -28,8 +28,10 @@ describe('registro de áreas', () => {
       'alimentacion',
       'calendario',
       'sobre-mi',
+      'tareas',
+      'objetivos',
     ]);
-    expect(registry.all.map((a) => a.prefix).join('')).toBe('SFGTCED');
+    expect(registry.all.map((a) => a.prefix).join('')).toBe('SFGTCEDAO');
   });
 
   it('busca por id y por prefijo', async () => {

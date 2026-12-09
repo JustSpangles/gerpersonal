@@ -3,7 +3,7 @@ import type { Db } from '../../db/database.ts';
 import { createTestDb } from '../../db/testing.ts';
 import { NotFoundError, ValidationError } from '../../records/errors.ts';
 import { createMovimiento } from '../finanzas/service.ts';
-import { avisosPendientes } from './avisos.ts';
+import { avisosPendientes, resumenDelDia } from './avisos.ts';
 import { agendarCuotas, createEvento, deleteEvento, findEvento, listEventos, updateEvento } from './service.ts';
 
 // 19/11/2026 12:00 en Buenos Aires.
@@ -133,14 +133,11 @@ describe('avisos', () => {
     expect(mandar(at('2027-01-02', '09:00'))).toEqual(['🔔 En 3 días (martes 05/01): celular cuota 6 de 12 · $ 40.000']);
   });
 
-  it('resumen de la mañana: desde las 7, una vez, solo si hoy hay algo', () => {
-    expect(mandar(at('2026-12-18', '07:00'))).toEqual([]);
+  it('su parte del resumen de la mañana: lo de hoy, con la hora', () => {
+    expect(resumenDelDia(db, '2026-12-19')).toEqual([]);
     evento('2026-12-19', 'cenar con papá', { hora: '21:30', mensaje: 'acordate de comprar papas' });
     evento('2026-12-19', 'pagar la luz');
-    expect(textos(at('2026-12-19', '06:59'))).toEqual([]);
-    expect(mandar(at('2026-12-19', '07:00'))).toEqual([
-      '☀️ ¡Buen día! Hoy, sábado 19/12:\n• pagar la luz\n• 21:30 cenar con papá\n  💬 acordate de comprar papas',
-    ]);
-    expect(textos(at('2026-12-19', '07:01'))).toEqual([]);
+    evento('2026-12-20', 'otro día');
+    expect(resumenDelDia(db, '2026-12-19')).toEqual(['• pagar la luz', '• 21:30 cenar con papá', '  💬 acordate de comprar papas']);
   });
 });

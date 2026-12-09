@@ -2,26 +2,17 @@ import { addDays, daysBetween, formatDate, formatMoney, nowTime, todayISO, weekd
 import { diasDeAviso, itemsDelDia, type Evento, type ItemDia } from '@ger/shared/areas/calendario/eventos.ts';
 import type { Db } from '../../db/database.ts';
 import { defineAvisos, type AvisoPendiente } from '../../scheduler.ts';
-import {
-  avisoEnviado,
-  eventosConAviso,
-  listEventos,
-  marcarAvisoEnviado,
-  marcarResumenEnviado,
-  resumenEnviado,
-  type EventoConId,
-} from './service.ts';
+import { avisoEnviado, eventosConAviso, listEventos, marcarAvisoEnviado, type EventoConId } from './service.ts';
 
 /**
  * Avisos del Calendario por WhatsApp (hora de Argentina):
- * - **Resumen de la mañana**, desde las 07:00: lo que hay hoy. Solo si hay algo.
+ * - En el **resumen de la mañana** (lo arma el planificador): lo que hay hoy.
  * - **Avisos N días antes**, desde las 09:00 de ese día: 3 días antes, o 7 y 3.
  *   Si el núcleo estuvo apagado, avisa apenas vuelve (con los días que faltan de verdad).
  * Los pagos de cuotas del mismo día van juntos como "Pago de cuotas"; las
  * cuotas que ya se anotaron en Finanzas no se avisan.
  */
 
-export const HORA_RESUMEN = '07:00';
 export const HORA_AVISOS = '09:00';
 
 /** `hoy`, `mañana`, `en 3 días`. */
@@ -54,14 +45,18 @@ export function textoAviso(hoy: string, item: ItemDia): string {
   return [`🔔 ${cuando(daysBetween(hoy, primero.fecha))} (${fechaLarga({ fecha: primero.fecha, hora })}): ${titulo}`, ...resto].join('\n');
 }
 
-/** Resumen de la mañana: lo de hoy, con la hora adelante. */
-export function textoResumen(hoy: string, eventos: readonly Evento[]): string {
-  const lineas = itemsDelDia(eventos).map((item) => {
+/** Las líneas de lo de un día para el resumen de la mañana, con la hora adelante. */
+export function lineasDelDia(eventos: readonly Evento[]): string[] {
+  return itemsDelDia(eventos).flatMap((item) => {
     const [titulo, ...resto] = describirItem(item);
     const hora = item.tipo === 'evento' && item.evento.hora ? `${item.evento.hora} ` : '';
-    return [`• ${hora}${titulo}`, ...resto.map((linea) => `  ${linea}`)].join('\n');
+    return [`• ${hora}${titulo}`, ...resto.map((linea) => `  ${linea}`)];
   });
-  return [`☀️ ¡Buen día! Hoy, ${weekday(hoy)} ${formatDate(hoy)}:`, ...lineas].join('\n');
+}
+
+/** Su parte del resumen de la mañana: lo de hoy, sin las cuotas ya pagadas. */
+export function resumenDelDia(db: Db, hoy: string): string[] {
+  return lineasDelDia(listEventos(db, { desde: hoy, hasta: hoy }).filter((e) => !e.cuota?.pagada));
 }
 
 /** Momento (hora de Argentina) en que se agendó, para no avisar tarde lo que se agendó después. */
@@ -74,13 +69,6 @@ export function avisosPendientes(db: Db, now: Date): AvisoPendiente[] {
   const hoy = todayISO(now);
   const ahora = nowTime(now);
   const result: AvisoPendiente[] = [];
-
-  // Resumen de la mañana: una vez por día, desde las 07:00, si hoy hay algo (sin las cuotas ya pagadas).
-  if (ahora >= HORA_RESUMEN && !resumenEnviado(db, hoy)) {
-    const deHoy = listEventos(db, { desde: hoy, hasta: hoy }).filter((e) => !e.cuota?.pagada);
-    if (deHoy.length > 0) result.push({ texto: textoResumen(hoy, deHoy), marcar: () => marcarResumenEnviado(db, hoy, now) });
-    else marcarResumenEnviado(db, hoy, now);
-  }
 
   // Avisos N días antes que ya tocan, agrupados por (día del evento, días antes) para juntar las cuotas.
   const grupos = new Map<string, { dias: number; eventos: EventoConId[] }>();
@@ -115,4 +103,4 @@ export function avisosPendientes(db: Db, now: Date): AvisoPendiente[] {
   return result;
 }
 
-export default defineAvisos(avisosPendientes);
+export default defineAvisos({ pendientes: avisosPendientes, resumen: resumenDelDia });
