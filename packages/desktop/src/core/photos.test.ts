@@ -1,6 +1,6 @@
 import { MAX_PHOTO_BYTES } from '@ger/shared';
 import { describe, expect, it } from 'vitest';
-import { photoProblem } from './photos.ts';
+import { MEDIA_ACCEPT, photoProblem } from './photos.ts';
 
 describe('antes de subir una foto', () => {
   it('JPG, PNG y WebP de hasta 15 MB pasan', () => {
@@ -16,5 +16,11 @@ describe('antes de subir una foto', () => {
 
   it('más de 15 MB no', () => {
     expect(photoProblem({ type: 'image/jpeg', size: MAX_PHOTO_BYTES + 1 })).toBe('La foto pasa de 15 MB.');
+  });
+});
+
+describe('el selector de archivos de un registro', () => {
+  it('ofrece fotos y videos MP4', () => {
+    expect(MEDIA_ACCEPT.split(',')).toEqual(['image/jpeg', 'image/png', 'image/webp', 'video/mp4']);
   });
 });

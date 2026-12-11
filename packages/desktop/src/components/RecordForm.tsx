@@ -1,5 +1,6 @@
 import {
   fieldLabel,
+  isMultiline,
   isNullable,
   optionLabel,
   parseFieldValue,
@@ -12,7 +13,7 @@ import { Button } from './Button.tsx';
 import styles from './RecordForm.module.css';
 import { Segmented } from './Segmented.tsx';
 import { SelectField } from './SelectField.tsx';
-import { TextField } from './TextField.tsx';
+import { TextArea, TextField } from './TextField.tsx';
 
 /**
  * Formulario de un registro, armado desde la definición de sus campos
@@ -153,6 +154,8 @@ function FieldInput({ field, value, error, suggestions, onChange }: FieldInputPr
       // Se escribe igual que en el bot: 3x10 o 10/8/6.
       return <TextField {...common} autoComplete="off" />;
     case 'text':
+      // El paso a paso, más alto: un paso por renglón.
+      if (isMultiline(field)) return <TextArea {...common} rows={field.numbered ? 10 : 3} />;
       return <TextField {...common} suggestions={suggestions} autoComplete="off" />;
   }
 }

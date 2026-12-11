@@ -27,6 +27,8 @@ export interface RecordView {
   notice?: string;
   /** Una pregunta que el bot hace después de crearlo y cuya respuesta lo completa (p. ej. el aviso de un evento). */
   followUp?: FollowUp;
+  /** Renglones que `ver` muestra debajo de los campos (p. ej. los trabajos de un cliente). */
+  details?: readonly string[];
 }
 
 /**

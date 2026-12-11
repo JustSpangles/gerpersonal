@@ -20,6 +20,9 @@ export const TEST_NOW = new Date('2026-11-19T16:30:00Z');
 /** Una "foto" JPG de mentira. */
 export const JPG = { data: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]), mime: 'image/jpeg' };
 
+/** Un "video" MP4 de mentira. */
+export const MP4_VIDEO = { data: new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 1, 2, 3]), mime: 'video/mp4' };
+
 /**
  * Los montos llevan un espacio duro entre `$` y el número (así WhatsApp no
  * los corta en dos renglones). En los tests se cambia por uno común para
@@ -38,7 +41,7 @@ export interface TestBot {
   errors: unknown[];
   /** Manda un mensaje de Ger (o de quien diga `extra.from`). */
   send(text: string, extra?: Partial<IncomingMessage>): Promise<OutgoingMessage[]>;
-  /** Como `send`, pero devuelve las respuestas como texto (las fotos como `[foto: pie]`). */
+  /** Como `send`, pero devuelve las respuestas como texto (las fotos como `[foto: pie]` y los videos como `[video: pie]`). */
   say(text: string, extra?: Partial<IncomingMessage>): Promise<string>;
   cleanup(): void;
 }
@@ -59,7 +62,8 @@ export function createTestBot(allowedNumbers: readonly string[] = [`+${GER}`]): 
     send,
     async say(text, extra) {
       const replies = await send(text, extra);
-      return plain(replies.map((reply) => (reply.type === 'text' ? reply.text : `[foto: ${reply.caption ?? ''}]`)).join('\n---\n'));
+      const shown = (reply: OutgoingMessage) => (reply.type === 'text' ? reply.text : `[${reply.type === 'video' ? 'video' : 'foto'}: ${reply.caption ?? ''}]`);
+      return plain(replies.map(shown).join('\n---\n'));
     },
     cleanup: () => removeTestMedia(ctx.media),
   };

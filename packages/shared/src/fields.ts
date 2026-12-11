@@ -16,6 +16,32 @@ export type FieldValues = Record<string, FieldValue>;
 
 export const TEXT_MAX_LENGTH = 2000;
 
+/** Lo más largo que puede ser un texto de ese campo. */
+function textMaxLength(field: FieldDefinition): number {
+  return (field.type === 'text' ? field.maxLength : undefined) ?? TEXT_MAX_LENGTH;
+}
+
+/** Un texto de varios renglones (`multiline` o `numbered`). */
+export function isMultiline(field: FieldDefinition): boolean {
+  return field.type === 'text' && (field.multiline === true || field.numbered !== undefined);
+}
+
+/**
+ * Los renglones de un campo `numbered` (el paso a paso), sin los vacíos ni
+ * la numeración o viñeta que traigan (`1.`, `2)`, `-`, `•`, `*`): así se
+ * puede pegar una lista ya numerada.
+ */
+export function splitLines(text: string | null | undefined): string[] {
+  if (!text) return [];
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:\d+\s*[.)\-–:]|[-–—•*·])\s*/, '').trim())
+    .filter((line) => line !== '');
+}
+
+/** Cuántos caracteres del primer renglón de un texto largo van en el resumen de una línea. */
+const SUMMARY_TEXT_LENGTH = 60;
+
 /** Cuántos valores puede tener un campo `list` que no dice `maxItems`. */
 export const LIST_MAX_ITEMS = 100;
 
@@ -104,12 +130,14 @@ function limits<T extends z.ZodNumber>(schema: T, field: { min?: number | undefi
 /** Esquema Zod del valor de un campo (sin contemplar que falte). */
 export function fieldValueSchema(field: FieldDefinition): z.ZodType<string | number> {
   switch (field.type) {
-    case 'text':
+    case 'text': {
+      const max = textMaxLength(field);
       return z
         .string({ error: typeError('tiene que ser texto') })
         .trim()
         .min(1, 'no puede estar vacío')
-        .max(TEXT_MAX_LENGTH, `no puede pasar de ${TEXT_MAX_LENGTH} caracteres`);
+        .max(max, `no puede pasar de ${max} caracteres`);
+    }
     case 'number':
       return limits(z.number({ error: typeError('tiene que ser un número') }), field);
     case 'int':
@@ -213,8 +241,10 @@ export function parseFieldValue(field: FieldDefinition, text: string, now: Date 
 
   const fail = (error: string): ParseResult => ({ ok: false, error });
   switch (field.type) {
-    case 'text':
-      return raw.length > TEXT_MAX_LENGTH ? fail(`no puede pasar de ${TEXT_MAX_LENGTH} caracteres`) : { ok: true, value: raw };
+    case 'text': {
+      const max = textMaxLength(field);
+      return raw.length > max ? fail(`no puede pasar de ${max} caracteres`) : { ok: true, value: raw };
+    }
     case 'number':
     case 'int': {
       const number = stripUnit(field, raw);
@@ -283,15 +313,35 @@ export function formatFieldValue(field: FieldDefinition, value: unknown): string
       return typeof value === 'string' && CANONICAL_LIST.test(value) ? withUnit(field, compactList(value, ' × ')) : String(value);
     case 'enum':
       return optionLabel(field, String(value));
+    case 'text':
+      // El paso a paso, numerado: `1. cerrar la llave` en un renglón y `2. …` en el siguiente.
+      return field.numbered ? splitLines(String(value)).map((line, i) => `${i + 1}. ${line}`).join('\n') : String(value);
     default:
       return String(value);
   }
 }
 
-/** Valor para el resumen de una línea: como `formatFieldValue`, con el nombre adelante si el campo lo pide (`cuota 2 de 12`). */
+/**
+ * Valor corto, en una línea: como `formatFieldValue`, salvo los textos largos
+ * (el principio del primer renglón) y el paso a paso (`5 pasos`).
+ */
+export function formatFieldShort(field: FieldDefinition, value: unknown): string {
+  const text = formatFieldValue(field, value);
+  if (text === '' || field.type !== 'text' || !isMultiline(field)) return text;
+  if (field.numbered) {
+    const count = splitLines(String(value)).length;
+    return `${count} ${field.numbered}${count === 1 ? '' : 's'}`;
+  }
+  const lines = text.split(/\r?\n/).filter((line) => line.trim() !== '');
+  const first = (lines[0] ?? '').trim();
+  const cut = first.length > SUMMARY_TEXT_LENGTH ? `${first.slice(0, SUMMARY_TEXT_LENGTH - 1).trimEnd()}…` : first;
+  return lines.length > 1 && !cut.endsWith('…') ? `${cut}…` : cut;
+}
+
+/** Valor para el resumen de una línea: como `formatFieldShort`, con el nombre adelante si el campo lo pide (`cuota 2 de 12`). */
 export function formatFieldSummary(field: FieldDefinition, value: unknown): string {
   if (field.summaryOmit !== undefined && value === field.summaryOmit) return '';
-  const text = formatFieldValue(field, value);
+  const text = formatFieldShort(field, value);
   return text !== '' && field.summaryWithLabel ? `${fieldLabel(field).toLowerCase()} ${text}` : text;
 }
 

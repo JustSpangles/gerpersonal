@@ -93,7 +93,10 @@ export function reconnectDelay(attempt: number): number {
 /** Una respuesta del bot en el formato de Baileys. */
 export async function outgoingContent(reply: OutgoingMessage): Promise<AnyMessageContent> {
   if (reply.type === 'text') return { text: reply.text };
-  return { image: await readFile(reply.path), mimetype: reply.mime, ...(reply.caption ? { caption: reply.caption } : {}) };
+  const caption = reply.caption ? { caption: reply.caption } : {};
+  // Un video puede pesar mucho: Baileys lo lee del archivo de a partes.
+  if (reply.type === 'video') return { video: { url: reply.path }, mimetype: reply.mime, ...caption };
+  return { image: await readFile(reply.path), mimetype: reply.mime, ...caption };
 }
 
 export function createWhatsAppTransport(options: WhatsAppTransportOptions): BotTransport<WhatsAppIncoming> {
@@ -223,7 +226,7 @@ export function createWhatsAppTransport(options: WhatsAppTransportOptions): BotT
       me: s.user,
       sentByBot: (id) => sent.has(id),
       phoneForLid: (lid) => s.signalRepository.lidMapping.getPNForLID(lid),
-      downloadPhoto: (message) => downloadMediaMessage(message, 'buffer', {}, { logger, reuploadRequest: s.updateMediaMessage }),
+      downloadMedia: (message) => downloadMediaMessage(message, 'buffer', {}, { logger, reuploadRequest: s.updateMediaMessage }),
     };
   }
 

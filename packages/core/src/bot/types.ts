@@ -4,11 +4,15 @@
  * cada `OutgoingMessage` (ver `BotTransport` en `transport.ts`).
  */
 
-export interface IncomingPhoto {
+/** Una foto o un video que llegó, ya bajado. */
+export interface IncomingFile {
   data: Uint8Array;
-  /** `image/jpeg`, `image/png` o `image/webp`. */
+  /** `image/jpeg`, `image/png`, `image/webp` o `video/mp4`. */
   mime: string;
 }
+
+export type IncomingPhoto = IncomingFile;
+export type IncomingVideo = IncomingFile;
 
 export interface IncomingMessage {
   /**
@@ -21,6 +25,10 @@ export interface IncomingMessage {
   photo?: IncomingPhoto;
   /** true si vino una foto pero no se pudo bajar (el bot pide que la manden de nuevo). */
   photoFailed?: boolean;
+  /** Un video (su texto de pie va en `text`). Se guarda igual que una foto. */
+  video?: IncomingVideo;
+  /** Vino un video pero no se pudo bajar, o pasa del límite (no se baja). */
+  videoFailed?: 'download' | 'too-big';
   /** El mensaje que se está respondiendo (citando), si hay uno. */
   quoted?: {
     text: string;
@@ -32,7 +40,9 @@ export interface IncomingMessage {
 export type OutgoingMessage =
   | { type: 'text'; text: string }
   /** Una foto guardada: `path` es la ruta absoluta del archivo en `data/media/`. */
-  | { type: 'photo'; path: string; mime: string; caption?: string };
+  | { type: 'photo'; path: string; mime: string; caption?: string }
+  /** Un video guardado, igual que una foto. */
+  | { type: 'video'; path: string; mime: string; caption?: string };
 
 export interface Bot {
   /**

@@ -9,9 +9,11 @@ import {
   isLidUser,
   isPnUser,
   normalizeMessageContent,
+  toNumber,
   type proto,
   type WAMessage,
 } from 'baileys';
+import { MAX_VIDEO_BYTES } from '@ger/shared';
 import { normalizePhone } from './phone.ts';
 import type { IncomingMessage } from './types.ts';
 
@@ -39,8 +41,8 @@ export interface WhatsAppContext {
   sentByBot(id: string): boolean;
   /** El JID con número de un LID, si WhatsApp ya lo dio a conocer; si no, null. */
   phoneForLid(lid: string): Promise<string | null>;
-  /** Baja la foto de un mensaje. */
-  downloadPhoto(message: WAMessage): Promise<Uint8Array>;
+  /** Baja la foto o el video de un mensaje. */
+  downloadMedia(message: WAMessage): Promise<Uint8Array>;
 }
 
 /** Tipos de mensaje que son avisos de WhatsApp, no algo que escribió alguien. */
@@ -76,9 +78,21 @@ export async function toIncomingMessage(wa: WAMessage, ctx: WhatsAppContext): Pr
 
   if (type === 'imageMessage') {
     try {
-      message.photo = { data: await ctx.downloadPhoto(wa), mime: mimeOf(content.imageMessage?.mimetype) };
+      message.photo = { data: await ctx.downloadMedia(wa), mime: mimeOf(content.imageMessage?.mimetype, 'image/jpeg') };
     } catch {
       message.photoFailed = true;
+    }
+  }
+
+  if (type === 'videoMessage') {
+    // Uno que pasa del límite ni se baja (en el celular, la memoria es poca).
+    if (toNumber(content.videoMessage?.fileLength) > MAX_VIDEO_BYTES) message.videoFailed = 'too-big';
+    else {
+      try {
+        message.video = { data: await ctx.downloadMedia(wa), mime: mimeOf(content.videoMessage?.mimetype, 'video/mp4') };
+      } catch {
+        message.videoFailed = 'download';
+      }
     }
   }
 
@@ -103,7 +117,7 @@ async function phoneOf(chat: string, alt: string | undefined, ctx: WhatsAppConte
   return pn ? normalizePhone(pn) : null;
 }
 
-/** El texto, o el pie de una foto. Lo demás (audio, sticker, video…) va vacío. */
+/** El texto, o el pie de una foto o un video. Lo demás (audio, sticker…) va vacío. */
 function textOf(content: proto.IMessage, type: keyof proto.IMessage | undefined): string {
   switch (type) {
     case 'conversation':
@@ -112,14 +126,16 @@ function textOf(content: proto.IMessage, type: keyof proto.IMessage | undefined)
       return content.extendedTextMessage?.text ?? '';
     case 'imageMessage':
       return content.imageMessage?.caption ?? '';
+    case 'videoMessage':
+      return content.videoMessage?.caption ?? '';
     default:
       return '';
   }
 }
 
-/** `image/jpeg; algo` → `image/jpeg`. Sin tipo, JPG (lo que manda WhatsApp). */
-function mimeOf(mimetype: string | null | undefined): string {
-  return mimetype?.split(';')[0]?.trim().toLowerCase() || 'image/jpeg';
+/** `image/jpeg; algo` → `image/jpeg`. Sin tipo, el que manda WhatsApp (JPG para fotos, MP4 para videos). */
+function mimeOf(mimetype: string | null | undefined, fallback: string): string {
+  return mimetype?.split(';')[0]?.trim().toLowerCase() || fallback;
 }
 
 function contextInfoOf(content: proto.IMessage, type: keyof proto.IMessage): proto.IContextInfo | null | undefined {

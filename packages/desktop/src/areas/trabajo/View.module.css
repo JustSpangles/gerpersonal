@@ -1,0 +1,357 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  padding-bottom: var(--space-lg);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  min-height: 38px;
+}
+
+.aviso {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toolbarAction {
+  margin-left: auto;
+}
+
+.search {
+  min-width: 0;
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.toolbar .search {
+  flex: 0 1 340px;
+}
+
+.search:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 0;
+  border-color: var(--color-accent);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+
+/* Lista a la izquierda, la ficha (cliente o procedimiento) a la derecha. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr);
+  gap: var(--space-md);
+  align-items: start;
+}
+
+/* Herramientas: las que tiene y las que le faltan, lado a lado. */
+.columnas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+  align-items: start;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+
+.cardTitle {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+}
+
+.count {
+  margin-left: 2px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-alt);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-normal);
+}
+
+.muted {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.code {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+/* Texto largo escrito por Ger (comentarios, info, para qué sirve): respeta los renglones. */
+.texto {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.linkButton {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.linkButton:hover {
+  text-decoration: underline;
+}
+
+/* Historial: un bloque por mes y una tarjeta por trabajo. */
+.mes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.mes + .mes {
+  margin-top: var(--space-md);
+}
+
+.mesTitulo {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+}
+
+.trabajos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.trabajo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md) var(--space-md);
+  border: 1px solid var(--color-surface-alt);
+  border-radius: var(--radius-md);
+}
+
+.trabajoHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.fecha {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+.trabajoActions {
+  display: flex;
+  gap: var(--space-xs);
+  margin-left: auto;
+}
+
+.trabajoTitulo {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+}
+
+.trabajoCliente {
+  font-size: var(--font-size-sm);
+}
+
+.miniaturas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 76px);
+  gap: var(--space-xs);
+  margin: var(--space-xs) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.masFotos {
+  width: 100%;
+  aspect-ratio: 1;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-alt);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-weight: var(--font-weight-bold);
+  cursor: pointer;
+}
+
+/* Recién creado: el diálogo sigue abierto para sumar fotos o videos. */
+.recien {
+  margin-bottom: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+}
+
+/* Listas para elegir (clientes, procedimientos) y de herramientas. */
+.lista {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fila {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: var(--space-sm);
+  border: none;
+  border-bottom: 1px solid var(--color-surface-alt);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fila:hover,
+.filaElegida {
+  background: var(--color-bg);
+}
+
+.filaElegida {
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+.fila:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.filaTitulo {
+  font-weight: var(--font-weight-bold);
+}
+
+.filaDetalle {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* Ficha de un cliente o de un procedimiento. */
+.fichaTitulo {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+.fichaActions {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.bloque {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin-top: var(--space-sm);
+}
+
+.bloqueTitulo {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* El paso a paso, grande y con aire, para leerlo trabajando. */
+.pasos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin: 0;
+  padding-left: 1.8em;
+  font-size: var(--font-size-md);
+  line-height: 1.5;
+}
+
+.pasos li::marker {
+  color: var(--color-accent);
+  font-weight: var(--font-weight-bold);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  padding: 2px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-sm);
+}
+
+.chipFalta {
+  border-color: var(--color-warn);
+  color: var(--color-warn);
+}
+
+/* Una herramienta: nombre y para qué sirve; los botones a la derecha. */
+.herramienta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  padding: var(--space-sm) 0;
+  border-bottom: 1px solid var(--color-surface-alt);
+}
+
+.herramientaTexto {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.herramientaActions {
+  display: flex;
+  margin-left: auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-xs);
+}
+
+@media (max-width: 900px) {
+  .split,
+  .columnas,
+  .stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -168,4 +168,13 @@ describe('registro de áreas', () => {
     expect(build([fecha, nota])).toThrow(/es el último que se escribe/);
     expect(build([{ ...nota, required: true }, fecha])).toThrow(/no puede cederle su lugar al siguiente si es obligatorio/);
   });
+
+  it('una consulta (`clientes gómez`) no puede tener campos obligatorios', () => {
+    const base = { id: 'clientes', description: 'x', keywords: ['clientes'], example: 'clientes', query: true };
+    const build = (fields: object[]) => () =>
+      buildRegistry({ 'areas/prueba/definition.ts': mod(area({ commands: [{ ...base, fields } as never] })) });
+    expect(build([{ key: 'buscar', type: 'text' }])).not.toThrow();
+    expect(build([])).not.toThrow();
+    expect(build([{ key: 'buscar', type: 'text', required: true }])).toThrow(/es una consulta y el campo "buscar" es obligatorio/);
+  });
 });

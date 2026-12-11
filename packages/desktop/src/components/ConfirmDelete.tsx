@@ -16,7 +16,7 @@ export function ConfirmDelete({ description, onConfirm, onCancel }: ConfirmDelet
   return (
     <>
       <p>
-        {description} Se borran también sus fotos. No se puede deshacer y el código no se vuelve a usar.
+        {description} Se borran también sus fotos y videos. No se puede deshacer y el código no se vuelve a usar.
       </p>
       {error && <p className={styles.error}>{error}</p>}
       <div className={styles.buttons}>

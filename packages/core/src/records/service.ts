@@ -1,8 +1,8 @@
-import { formatCode, parseCode, type AreaDefinition, type FieldValues, type Foto } from '@ger/shared';
+import { formatCode, mediaProblem, parseCode, type AreaDefinition, type FieldValues, type Foto } from '@ger/shared';
 import { transaction, type Db } from '../db/database.ts';
 import type { RecordsRegistry, RecordView } from './areaRecords.ts';
 import { NotFoundError, ValidationError } from './errors.ts';
-import { PHOTO_TYPES, type MediaStore } from './media.ts';
+import type { MediaStore } from './media.ts';
 
 /**
  * Servicio genérico de registros: lo que se puede hacer con cualquier código
@@ -21,7 +21,7 @@ export interface FoundRecord {
   record: RecordView;
 }
 
-/** Foto (u otro archivo) de un registro. Tabla `attachments` (001_init.sql). */
+/** Foto o video de un registro. Tabla `attachments` (001_init.sql). */
 export interface Attachment {
   id: number;
   recordCode: string;
@@ -32,8 +32,10 @@ export interface Attachment {
   createdAt: string;
 }
 
+/** Una foto o un video para guardar. */
 export interface Photo {
   data: Uint8Array;
+  /** `image/jpeg`, `image/png`, `image/webp` o `video/mp4`. */
   mime: string;
 }
 
@@ -155,8 +157,13 @@ const toAttachment = (row: AttachmentRow): Attachment => ({
   createdAt: row.created_at,
 });
 
-/** Lo que se quiso guardar como foto no es una foto que se pueda guardar. */
-export const notAPhoto = () => new ValidationError({ foto: 'tiene que ser una foto JPG, PNG o WebP' });
+/** Lo que se quiso guardar no es una foto ni un video que se pueda guardar. */
+export const notAPhoto = () => new ValidationError({ foto: 'tiene que ser una foto JPG, PNG o WebP, o un video MP4' });
+
+/** Por qué no se puede guardar ese archivo (tipo o tamaño), o `null` si se puede. */
+export function photoProblem(photo: Photo): string | null {
+  return mediaProblem({ type: photo.mime, size: photo.data.byteLength });
+}
 
 /** Una foto para la PC: sin la ruta del archivo (se pide con su id). */
 export const toFoto = (attachment: Attachment): Foto => ({
@@ -190,7 +197,7 @@ export function deleteAttachment(db: Db, media: MediaStore, id: number): Attachm
   return attachment;
 }
 
-/** Fotos de un registro, de la más vieja a la más nueva. */
+/** Fotos y videos de un registro, del más viejo al más nuevo. */
 export function listAttachments(db: Db, code: string): Attachment[] {
   const normalized = normalizeCode(code);
   if (!normalized) return [];
@@ -200,9 +207,13 @@ export function listAttachments(db: Db, code: string): Attachment[] {
   return rows.map(toAttachment);
 }
 
-/** Guarda una foto en `data/media/` y la liga al registro. */
+/**
+ * Guarda una foto o un video en `data/media/` y lo liga al registro. Valida
+ * el tipo y el tamaño (fotos hasta 15 MB, videos hasta 100 MB).
+ */
 export function attachPhoto(ctx: RecordsContext, code: string, photo: Photo, now: Date = new Date()): Attachment {
-  if (!PHOTO_TYPES[photo.mime]) throw notAPhoto();
+  const problem = photoProblem(photo);
+  if (problem) throw new ValidationError({ foto: problem.charAt(0).toLowerCase() + problem.slice(1).replace(/.$/, '') });
   const { record } = getRecord(ctx, code);
 
   const file = ctx.media.save(record.code, photo.data, photo.mime, now);

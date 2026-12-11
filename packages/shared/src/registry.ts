@@ -121,6 +121,13 @@ function checkCommand(where: string, command: CommandDefinition): string[] {
     }
   }
 
+  // Una consulta se hace con la palabra clave sola: su filtro no puede ser obligatorio.
+  if (command.query) {
+    for (const field of command.fields) {
+      if (isRequired(field)) problems.push(`${where}: es una consulta y el campo "${field.key}" es obligatorio`);
+    }
+  }
+
   // En el bot los campos se escriben en orden y los opcionales se pueden omitir
   // al final: después de un campo opcional no puede venir uno obligatorio.
   let firstOptional: string | undefined;

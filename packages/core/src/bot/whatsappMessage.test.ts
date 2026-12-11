@@ -1,6 +1,8 @@
 import { proto, type WAMessage, type WAMessageKey } from 'baileys';
 import { describe, expect, it } from 'vitest';
-import { BOT, BOT_LID, GER, GER_LID, JPG } from './testing.ts';
+import { BOT, BOT_LID, GER, GER_LID, JPG, MP4_VIDEO } from './testing.ts';
+
+const MP4 = MP4_VIDEO.data;
 import { toIncomingMessage, type Converted, type WhatsAppContext, type WhatsAppIncoming } from './whatsappMessage.ts';
 
 /**
@@ -21,7 +23,7 @@ function ctx(extra: Partial<WhatsAppContext> = {}): WhatsAppContext {
     me: { id: `${BOT}:7@s.whatsapp.net`, lid: `${BOT_LID}:7@lid` },
     sentByBot: () => false,
     phoneForLid: async () => null,
-    downloadPhoto: async () => JPG.data,
+    downloadMedia: async () => JPG.data,
     ...extra,
   };
 }
@@ -95,7 +97,7 @@ describe('el contenido', () => {
   it('una foto: la baja y el pie va en text', async () => {
     const original = wa({ imageMessage: { caption: 'F14', mimetype: 'image/jpeg' } });
     const downloaded: WAMessage[] = [];
-    const m = await convert(original, { downloadPhoto: async (x) => (downloaded.push(x), JPG.data) });
+    const m = await convert(original, { downloadMedia: async (x) => (downloaded.push(x), JPG.data) });
     expect(m).toMatchObject({ text: 'F14', photo: { data: JPG.data, mime: 'image/jpeg' } });
     expect(downloaded).toEqual([original]);
   });
@@ -107,7 +109,7 @@ describe('el contenido', () => {
 
   it('una foto que no se pudo bajar: lo avisa en photoFailed, sin foto', async () => {
     const m = await convert(wa({ imageMessage: { caption: 'F14', mimetype: 'image/png' } }), {
-      downloadPhoto: async () => {
+      downloadMedia: async () => {
         throw new Error('se venció el link');
       },
     });
@@ -115,18 +117,45 @@ describe('el contenido', () => {
     expect(m.photo).toBeUndefined();
   });
 
-  it('audios, stickers, videos y documentos: text vacío, sin foto', async () => {
+  it('audios, stickers y documentos: text vacío, sin foto', async () => {
     const others: WAMessage['message'][] = [
       { audioMessage: { ptt: true } },
       { stickerMessage: { mimetype: 'image/webp' } },
-      { videoMessage: { caption: 'gasté 1500 - café' } },
-      { documentMessage: { fileName: 'factura.pdf' } },
+      { documentMessage: { fileName: 'factura.pdf', caption: 'gasté 1500 - café' } },
     ];
     for (const other of others) {
       const m = await convert(wa(other));
       expect(m.text).toBe('');
       expect(m.photo).toBeUndefined();
+      expect(m.video).toBeUndefined();
     }
+  });
+
+  it('un video: se baja con su pie, como una foto', async () => {
+    const downloaded: WAMessage[] = [];
+    const original = wa({ videoMessage: { caption: 'T14', mimetype: 'video/mp4; codecs=avc1', fileLength: 2_000_000 } });
+    const m = await convert(original, { downloadMedia: async (x) => (downloaded.push(x), MP4) });
+    expect(m.text).toBe('T14');
+    expect(m.video).toEqual({ data: MP4, mime: 'video/mp4' });
+    expect(m.photo).toBeUndefined();
+    expect(downloaded).toEqual([original]);
+  });
+
+  it('un video que no se pudo bajar, o que pasa de 100 MB (ese ni se baja)', async () => {
+    const failed = await convert(wa({ videoMessage: { caption: 'T14' } }), {
+      downloadMedia: async () => {
+        throw new Error('se venció el link');
+      },
+    });
+    expect(failed.videoFailed).toBe('download');
+    expect(failed.video).toBeUndefined();
+
+    let asked = false;
+    const big = await convert(wa({ videoMessage: { caption: 'T14', fileLength: 101 * 1024 * 1024 } }), {
+      downloadMedia: async () => ((asked = true), MP4),
+    });
+    expect(big.videoFailed).toBe('too-big');
+    expect(asked).toBe(false);
   });
 });
 

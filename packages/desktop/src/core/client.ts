@@ -23,9 +23,9 @@ export interface ApiClient {
   patch<T>(path: string, body: unknown): Promise<T>;
   put<T>(path: string, body: unknown): Promise<T>;
   delete(path: string): Promise<void>;
-  /** Un archivo (una foto). El token va en el encabezado, nunca en la URL. */
-  getBlob(path: string): Promise<Blob>;
-  /** Sube un archivo tal cual, con su tipo (`image/jpeg`…), y devuelve el JSON de la respuesta. */
+  /** Un archivo (una foto o un video). El token va en el encabezado, nunca en la URL. `video`: espera más. */
+  getBlob(path: string, options?: { video?: boolean }): Promise<Blob>;
+  /** Sube un archivo tal cual, con su tipo (`image/jpeg`, `video/mp4`…), y devuelve el JSON de la respuesta. */
   upload<T>(path: string, data: Blob): Promise<T>;
 }
 
@@ -34,6 +34,8 @@ type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 const TIMEOUT_MS = 8000;
 /** Las fotos pueden pesar varios MB y viajar por Tailscale. */
 const FILE_TIMEOUT_MS = 60_000;
+/** Un video puede pesar hasta 100 MB: por Tailscale, unos minutos. */
+const VIDEO_TIMEOUT_MS = 15 * 60_000;
 
 interface SendOptions {
   body?: BodyInit;
@@ -75,9 +77,11 @@ export function createApiClient(config: DesktopConfig, fetchImpl: Fetch = fetch)
     patch: (path, body) => sendJson('PATCH', path, body),
     put: (path, body) => sendJson('PUT', path, body),
     delete: async (path) => json(await send('DELETE', path)),
-    getBlob: async (path) => (await send('GET', path, { timeoutMs: FILE_TIMEOUT_MS })).blob(),
-    upload: async (path, data) =>
-      json(await send('POST', path, { body: data, contentType: data.type || 'application/octet-stream', timeoutMs: FILE_TIMEOUT_MS })),
+    getBlob: async (path, options = {}) => (await send('GET', path, { timeoutMs: options.video ? VIDEO_TIMEOUT_MS : FILE_TIMEOUT_MS })).blob(),
+    upload: async (path, data) => {
+      const timeoutMs = data.type.startsWith('video/') ? VIDEO_TIMEOUT_MS : FILE_TIMEOUT_MS;
+      return json(await send('POST', path, { body: data, contentType: data.type || 'application/octet-stream', timeoutMs }));
+    },
   };
 }
 

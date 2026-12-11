@@ -49,7 +49,24 @@ const numberLimits = {
 
 /** Tipos de campo disponibles. Se amplía cuando un área lo necesite. */
 export const fieldSchema = z.discriminatedUnion('type', [
-  z.object({ ...fieldBase, type: z.literal('text'), default: z.string().optional() }),
+  z.object({
+    ...fieldBase,
+    type: z.literal('text'),
+    default: z.string().optional(),
+    /**
+     * Texto largo, con renglones (comentarios, detalles): en la PC, un cuadro
+     * de varias líneas; en el resumen de una línea, solo el principio.
+     */
+    multiline: z.boolean().optional(),
+    /**
+     * Una cosa por renglón, numeradas (el paso a paso). El valor es cómo se
+     * cuenta cada una, en singular (`paso`): en el resumen de una línea va
+     * `5 pasos` (plural con s). Implica `multiline`.
+     */
+    numbered: z.string().min(1).optional(),
+    /** Lo más largo que puede ser. Si falta, `TEXT_MAX_LENGTH`. */
+    maxLength: z.number().int().min(1).optional(),
+  }),
   z.object({ ...fieldBase, ...numberLimits, type: z.literal('number'), default: z.number().optional() }),
   z.object({ ...fieldBase, ...numberLimits, type: z.literal('int'), default: z.number().int().optional() }),
   /**
@@ -114,6 +131,12 @@ export const commandSchema = z.object({
    * el bot no crea nada y pide que la manden.
    */
   requiresPhoto: z.boolean().optional(),
+  /**
+   * Una consulta con un filtro opcional (`clientes`, `clientes gómez`): no
+   * crea nada. Con la palabra clave sola se hace (no muestra el formato) y
+   * como pie de una foto no cuenta. Sus campos tienen que ser opcionales.
+   */
+  query: z.boolean().optional(),
   /** Una pista que el bot suma debajo de los errores de este comando (p. ej. el error más común). */
   errorHint: z.string().min(1).optional(),
   example: z.string().min(1),

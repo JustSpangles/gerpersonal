@@ -1,9 +1,12 @@
 import {
   createCommandMatcher,
   fieldLabel,
+  formatFieldShort,
   formatFieldSummary,
   formatFieldValue,
   isNullable,
+  isVideo,
+  MAX_VIDEO_BYTES,
   splitFields,
   writtenFields,
   type AreaRegistry,
@@ -35,6 +38,21 @@ const joinAnd = (items: readonly string[]) =>
   items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} y ${items.at(-1)}`;
 
 const photos = (count: number) => (count === 1 ? '1 foto' : `${count} fotos`);
+const videos = (count: number) => (count === 1 ? '1 video' : `${count} videos`);
+
+/** Fotos y videos de un registro: `2 fotos y 1 video`, `1 foto`, `3 videos`. Vacío si no tiene. */
+export function attachmentsText(attachments: readonly { mime: string }[]): string {
+  const videoCount = attachments.filter((attachment) => isVideo(attachment.mime)).length;
+  const photoCount = attachments.length - videoCount;
+  return joinAnd([...(photoCount > 0 ? [photos(photoCount)] : []), ...(videoCount > 0 ? [videos(videoCount)] : [])]);
+}
+
+/** Cómo se nombra lo que llegó: una foto o un video. */
+export type MediaKind = 'foto' | 'video';
+const KINDS = {
+  foto: { icon: '📷', the: 'la foto', it: 'la', saved: 'Foto guardada', send: 'mandala' },
+  video: { icon: '🎬', the: 'el video', it: 'lo', saved: 'Video guardado', send: 'mandalo' },
+} as const;
 
 const fieldNames = (record: RecordView) => joinAnd(record.fields.map((field) => fieldLabel(field).toLowerCase()));
 
@@ -93,10 +111,10 @@ export function help(areas: AreaRegistry, ex: Examples): string {
     ...areaBlocks,
     [
       '🔧 *Con cualquier registro*',
-      `• *ver* ${ex.code}: muestra el registro y sus fotos`,
+      `• *ver* ${ex.code}: muestra el registro con sus fotos y videos`,
       `• *editar* ${ex.code} ${ex.field} - ${ex.value}: corrige un campo`,
       `• *borrar* ${ex.code}: lo borra (te pido que confirmes)`,
-      `• 📷 Una foto con el código de pie (${ex.code}), o respondiendo a uno de mis mensajes, queda guardada en ese registro`,
+      `• 📷 Una foto o un video con el código de pie (${ex.code}), o respondiendo a uno de mis mensajes, queda guardado en ese registro`,
     ].join('\n'),
     [
       ...(firstKeyword ? [`Mandame solo la palabra clave (ej.: *${firstKeyword}*) y te explico el formato.`] : []),
@@ -126,20 +144,26 @@ export const saved = ({ area, record }: FoundRecord) =>
   `✅ ${area.emoji} ${record.code} ${record.action ?? 'guardado'}: ${summary(record)}${record.notice ? `
 ${record.notice}` : ''}`;
 
-export function recordDetail({ area, record }: FoundRecord, photoCount: number): string {
+export function recordDetail({ area, record }: FoundRecord, attachments: readonly { mime: string }[]): string {
+  // Un texto de varios renglones (el paso a paso) empieza en el renglón de abajo.
+  const line = (field: FieldDefinition) => {
+    const value = formatFieldValue(field, record.values[field.key]) || '—';
+    return `${fieldLabel(field)}:${value.includes('\n') ? '\n' : ' '}${value}`;
+  };
   return [
     `${area.emoji} *${record.code}* · ${area.name}`,
-    ...record.fields.map((field) => `${fieldLabel(field)}: ${formatFieldValue(field, record.values[field.key]) || '—'}`),
-    ...(photoCount > 0 ? [`📎 ${photos(photoCount)}`] : []),
+    ...record.fields.map(line),
+    ...(record.details ?? []),
+    ...(attachments.length > 0 ? [`📎 ${attachmentsText(attachments)}`] : []),
     `_Para corregir: editar ${record.code} campo - valor_`,
   ].join('\n');
 }
 
-export const photoCaption = (code: string, index: number, total: number) =>
-  total === 1 ? code : `${code} · foto ${index} de ${total}`;
+export const photoCaption = (code: string, index: number, total: number, kind: MediaKind = 'foto') =>
+  total === 1 ? code : `${code} · ${kind} ${index} de ${total}`;
 
 export function edited({ area, record }: FoundRecord, field: FieldDefinition, before: unknown): string {
-  const show = (value: unknown) => formatFieldValue(field, value) || '—';
+  const show = (value: unknown) => formatFieldShort(field, value) || '—';
   return [
     `✏️ ${area.emoji} ${record.code} corregido · ${fieldLabel(field)}: ${show(before)} → ${show(record.values[field.key])}`,
     summary(record),
@@ -157,16 +181,19 @@ export const unknownField = (record: RecordView, name: string) =>
 export const editFormat = (record: RecordView, field: FieldDefinition) =>
   `Formato: editar ${record.code} ${fieldLabel(field).toLowerCase()} - valor`;
 
-export function confirmDelete({ area, record }: FoundRecord, photoCount: number): string {
+export function confirmDelete({ area, record }: FoundRecord, attachments: readonly { mime: string }[]): string {
   return [
-    `🗑️ ${area.emoji} ¿Borro ${record.code}? ${summary(record)}${photoCount > 0 ? ` · con ${photos(photoCount)}` : ''}`,
+    `🗑️ ${area.emoji} ¿Borro ${record.code}? ${summary(record)}${attachments.length > 0 ? ` · con ${attachmentsText(attachments)}` : ''}`,
     'Respondé *sí* para borrarlo. Cualquier otra cosa lo cancela.',
   ].join('\n');
 }
 
-export function deleted(code: string, photoCount: number): string {
-  if (photoCount === 0) return `🗑️ ${code} borrado.`;
-  return `🗑️ ${code} borrado, ${photoCount === 1 ? 'con su foto' : `con sus ${photos(photoCount)}`}.`;
+export function deleted(code: string, attachments: readonly { mime: string }[]): string {
+  if (attachments.length === 0) return `🗑️ ${code} borrado.`;
+  if (attachments.length === 1) return `🗑️ ${code} borrado, con su ${isVideo(attachments[0]!.mime) ? 'video' : 'foto'}.`;
+  // `con sus 3 fotos`, pero `con 1 foto y 1 video`.
+  const mixed = new Set(attachments.map((attachment) => isVideo(attachment.mime))).size > 1;
+  return `🗑️ ${code} borrado, con ${mixed ? '' : 'sus '}${attachmentsText(attachments)}.`;
 }
 
 export const deleteCancelled = (code: string) => `👌 No borré ${code}.`;
@@ -197,17 +224,30 @@ export function invalidFields(errors: Record<string, string>, fields: readonly F
   return [...(missing.length > 0 ? [`⚠️ Falta: ${joinAnd(missing)}`] : []), ...lines].join('\n');
 }
 
-// --- Fotos ---------------------------------------------------------------------
+// --- Fotos y videos ---------------------------------------------------------------
 
-export const photoSaved = (code: string, total: number) =>
-  total === 1 ? `📎 Foto guardada en ${code}.` : `📎 Foto guardada en ${code} (ya tiene ${total}).`;
+/** Se guardó una foto o un video; `attachments`: todo lo que tiene ahora el registro. */
+export function photoSaved(code: string, kind: MediaKind, attachments: readonly { mime: string }[]): string {
+  const saved = `📎 ${KINDS[kind].saved} en ${code}`;
+  if (attachments.length <= 1) return `${saved}.`;
+  // Con solo fotos, alcanza con cuántas.
+  const total = attachments.some((attachment) => isVideo(attachment.mime)) ? attachmentsText(attachments) : String(attachments.length);
+  return `${saved} (ya tiene ${total}).`;
+}
 
-export const photoWhere = (ex: Examples) =>
-  `📷 ¿De qué registro es la foto? No la guardé: mandala de nuevo con el código de pie (ej.: ${ex.code}) o respondiendo a mi mensaje de ese registro.`;
+export const photoWhere = (ex: Examples, kind: MediaKind = 'foto') => {
+  const k = KINDS[kind];
+  return `${k.icon} ¿De qué registro es ${k.the}? No ${k.it} guardé: ${k.send} de nuevo con el código de pie (ej.: ${ex.code}) o respondiendo a mi mensaje de ese registro.`;
+};
 
-export const photoNotSaved = (code: string) => `⚠️ No existe el registro ${code}, así que no guardé la foto.`;
+export const photoNotSaved = (code: string, kind: MediaKind = 'foto') =>
+  `⚠️ No existe el registro ${code}, así que no guardé ${KINDS[kind].the}.`;
 
-export const photoType = '⚠️ Solo guardo fotos (JPG, PNG o WebP).';
+export const photoType = '⚠️ Solo guardo fotos (JPG, PNG o WebP) y videos MP4.';
+
+/** Una foto o un video que no se puede guardar por su tamaño (`mediaProblem`: `El video pasa de 100 MB.`). */
+export const mediaTooBig = (problem: string, kind: MediaKind) =>
+  `⚠️ ${problem} No ${KINDS[kind].it} guardé.`;
 
 /** Un comando que solo sirve como pie de una foto (`progreso`) llegó sin foto. */
 export const needsPhoto = (keyword: string) => `📷 *${keyword}* va como pie de una foto: mandá la foto con ese texto.`;
@@ -215,14 +255,22 @@ export const needsPhoto = (keyword: string) => `📷 *${keyword}* va como pie de
 /** Pista de un comando, debajo de sus errores. */
 export const hint = (text: string) => `💡 ${text}`;
 
-export const photoAfterError = '📷 La foto no la guardé: mandala de nuevo cuando esté bien el registro.';
+export const photoAfterError = (kind: MediaKind = 'foto') => {
+  const k = KINDS[kind];
+  return `${k.icon} ${k.the.charAt(0).toUpperCase()}${k.the.slice(1)} no ${k.it} guardé: ${k.send} de nuevo cuando esté bien el registro.`;
+};
 
 export const photoDownloadFailed = '⚠️ No pude bajar la foto de WhatsApp. Mandala de nuevo.';
+
+export const videoDownloadFailed = '⚠️ No pude bajar el video de WhatsApp. Mandalo de nuevo.';
+
+/** Un video de WhatsApp que pasa del límite: ni se baja. */
+export const videoTooBig = mediaTooBig(`El video pasa de ${MAX_VIDEO_BYTES / 1024 / 1024} MB.`, 'video');
 
 // --- Otros ---------------------------------------------------------------------
 
 export const notUnderstood = (text: string) => `🤔 No entendí «${short(text)}». Escribí *ayuda* para ver los comandos.`;
 
-export const onlyTextAndPhotos = '🤔 Por ahora entiendo texto y fotos. Escribí *ayuda* para ver los comandos.';
+export const onlyTextAndPhotos = '🤔 Por ahora entiendo texto, fotos y videos. Escribí *ayuda* para ver los comandos.';
 
 export const unexpectedError = '⚠️ Algo falló de mi lado y no pude hacerlo. Probá de nuevo en un rato.';

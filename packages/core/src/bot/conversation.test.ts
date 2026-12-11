@@ -5,8 +5,9 @@ import { listMovimientos } from '../areas/finanzas/service.ts';
 import { listEjercicios, listPesos, listProgreso } from '../areas/gimnasio/service.ts';
 import { listObjetivos } from '../areas/objetivos/service.ts';
 import { listTareas } from '../areas/tareas/service.ts';
+import { listClientes, listHerramientas, listProcedimientos, listTrabajos } from '../areas/trabajo/service.ts';
 import { listAttachments } from '../records/service.ts';
-import { createTestBot, JPG, OTRO, plain, TEST_NOW } from './testing.ts';
+import { createTestBot, JPG, MP4_VIDEO, OTRO, plain, TEST_NOW } from './testing.ts';
 import type { IncomingMessage, OutgoingMessage } from './types.ts';
 
 /**
@@ -40,7 +41,8 @@ const quote = (text: string) => {
 function render(reply: OutgoingMessage): string {
   if (reply.type === 'text') return plain(reply.text);
   const file = relative(t.ctx.media.dir, reply.path).replaceAll('\\', '/');
-  return `📷 [foto ${file}]${reply.caption ? ` ${reply.caption}` : ''}`;
+  const icon = reply.type === 'video' ? '🎬 [video' : '📷 [foto';
+  return `${icon} ${file}]${reply.caption ? ` ${reply.caption}` : ''}`;
 }
 
 /** Manda un mensaje, anota la charla y devuelve las respuestas. */
@@ -49,9 +51,9 @@ async function send(text: string, extra: Partial<IncomingMessage> = {}, who = 'G
   t.clock.now = new Date(t.clock.now.getTime() + 60_000);
 
   let said = text === '' ? '' : `\`${text}\``;
-  if (extra.photo) {
+  if (extra.photo || extra.video) {
     const quoted = extra.quoted ? ` respondiendo a «${quote(extra.quoted.text)}»` : '';
-    said = `📷 _foto_${text ? ` con el pie ${said}` : ''}${quoted}`;
+    said = `${extra.video ? '🎬 _video_' : '📷 _foto_'}${text ? ` con el pie ${said}` : ''}${quoted}`;
   } else if (text === '') said = '🎤 _audio_';
 
   lines.push('', `**${who}:** ${said}`, '');
@@ -151,6 +153,28 @@ it('conversación de ejemplo (ver conversacion-ejemplo.md)', async () => {
   await send('cumplí O1');
   await send('objetivos');
 
+  section('Trabajo (gasista)');
+  await send('trabajo');
+  const flexible = await send('hice un trabajo cambio de flexible - Juan Gómez - pérdida en la cocina');
+  await send('', { video: MP4_VIDEO, quoted: { text: textOf(flexible), fromBot: true } });
+  await send('T2', { photo: JPG });
+  await send('cliente Ana - Pérez - Mitre 1234 - 11 5555-1234 - tiene el calefón en el lavadero');
+  await send('trabajo instalación de calefactor - ayer - Pérez - quedó andando');
+  await send('trabajo revisión anual - Gómez');
+  await send('trabajos');
+  await send('clientes gómez');
+  await send('ver T1');
+  await send('ver T2');
+  await send('me falta detector de fugas - buscar pérdidas');
+  await send('herramienta llave Stillson - cañerías y uniones');
+  await send('herramienta Detector de Fugas');
+  await send('herramientas');
+  await send('conseguí detector');
+  await send('procedimiento purgar un calefactor - con el piloto apagado');
+  await send('editar T8 pasos - 1. cerrar la llave de paso\n2. sacar el frente\n3. purgar hasta que salga gas');
+  await send('ver T8');
+  await send('procedimientos');
+
   section('Otras cosas');
   await send('hola!');
   await send('');
@@ -194,6 +218,20 @@ it('conversación de ejemplo (ver conversacion-ejemplo.md)', async () => {
   expect(objetivos.cumplidos.map((o) => [o.code, o.progreso, o.cumplido])).toEqual([
     ['O1', 0, '2026-11-19'],
     ['O2', 50000000, '2026-11-19'],
+  ]);
+  expect(listTrabajos(t.ctx.db).map((w) => [w.code, w.fecha, w.trabajo, w.clienteCode, w.fotos.map((f) => f.mime)])).toEqual([
+    ['T5', '2026-11-19', 'revisión anual', 'T1', []],
+    ['T2', '2026-11-19', 'cambio de flexible', 'T1', ['video/mp4', 'image/jpeg']],
+    ['T4', '2026-11-18', 'instalación de calefactor', 'T3', []],
+  ]);
+  expect(listClientes(t.ctx.db).map((c) => [c.code, c.nombre, c.apellido, c.trabajos])).toEqual([
+    ['T1', 'Juan', 'Gómez', 2],
+    ['T3', 'Ana', 'Pérez', 1],
+  ]);
+  const herramientas = listHerramientas(t.ctx.db);
+  expect([herramientas.tengo.map((h) => h.code), herramientas.faltan.map((h) => h.code)]).toEqual([['T6', 'T7'], []]);
+  expect(listProcedimientos(t.ctx.db).map((p) => [p.code, p.pasos])).toEqual([
+    ['T8', 'cerrar la llave de paso\nsacar el frente\npurgar hasta que salga gas'],
   ]);
   expect(t.errors).toEqual([]);
 

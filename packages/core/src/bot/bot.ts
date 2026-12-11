@@ -4,6 +4,8 @@ import {
   createKeywordIndex,
   fieldLabel,
   isRequired,
+  isVideo,
+  MEDIA_EXTENSIONS,
   normalizeText,
   parseCommandArgs,
   parseFieldValue,
@@ -16,13 +18,14 @@ import {
 import type { Db } from '../db/database.ts';
 import type { FollowUp, RecordsRegistry, RecordView } from '../records/areaRecords.ts';
 import { NotFoundError, ValidationError } from '../records/errors.ts';
-import { PHOTO_TYPES, type MediaStore } from '../records/media.ts';
+import type { MediaStore } from '../records/media.ts';
 import {
   attachPhoto,
   deleteRecord,
   findRecord,
   listAttachments,
   normalizeCode,
+  photoProblem,
   runCommand as runAreaCommand,
   updateRecord,
   type FoundRecord,
@@ -30,7 +33,7 @@ import {
 } from '../records/service.ts';
 import * as msg from './messages.ts';
 import { normalizePhone } from './phone.ts';
-import type { Bot, IncomingMessage, IncomingPhoto, OutgoingMessage } from './types.ts';
+import type { Bot, IncomingFile, IncomingMessage, OutgoingMessage } from './types.ts';
 
 /**
  * El bot sin WhatsApp: mensaje entrante → respuestas. Es una capa fina:
@@ -66,9 +69,12 @@ type GlobalCommand = 'ayuda' | 'ver' | 'editar' | 'borrar';
 
 const text = (body: string): OutgoingMessage => ({ type: 'text', text: body });
 
+/** Trae una foto o un video (o uno que no se pudo bajar): no es una respuesta escrita. */
+const hasMedia = (message: IncomingMessage) => Boolean(message.photo || message.photoFailed || message.video || message.videoFailed);
+
 /** `sí`, `Si!`, `SÍ.` → `si`; `no`, `No.` → `no`; cualquier otra cosa → `null`. */
 function yesOrNo(message: IncomingMessage): 'si' | 'no' | null {
-  if (message.photo || message.photoFailed) return null;
+  if (hasMedia(message)) return null;
   const word = normalizeText(message.text).replace(/[.!¡]+/g, '');
   return word === 'si' || word === 'no' ? word : null;
 }
@@ -117,8 +123,8 @@ export function createBot(deps: BotDeps): Bot {
    */
   function runCommand(match: CommandMatch, withPhoto = false): { reply: string; created?: FoundRecord; followUp?: FollowUp } {
     const format = commandHelp(match.area, match.command, match.keyword);
-    // Solo la palabra clave: el formato. Salvo un comando sin campos (`tareas`), que se hace así.
-    if (match.args === '' && !withPhoto && writtenFields(match.command).length > 0) return { reply: format };
+    // Solo la palabra clave: el formato. Salvo un comando sin campos (`tareas`) o una consulta (`clientes`), que se hacen así.
+    if (match.args === '' && !withPhoto && !match.command.query && writtenFields(match.command).length > 0) return { reply: format };
     if (match.command.requiresPhoto && !withPhoto) return { reply: `${msg.needsPhoto(match.keyword)}\n\n${format}` };
 
     // Los errores, la pista del comando (si tiene) y el formato entero.
@@ -158,15 +164,16 @@ export function createBot(deps: BotDeps): Bot {
 
     const attachments = listAttachments(deps.db, code);
     return [
-      text(msg.recordDetail(found, attachments.length)),
-      ...attachments.map(
-        (attachment, i): OutgoingMessage => ({
-          type: 'photo',
+      text(msg.recordDetail(found, attachments)),
+      ...attachments.map((attachment, i): OutgoingMessage => {
+        const kind = isVideo(attachment.mime) ? 'video' : 'photo';
+        return {
+          type: kind,
           path: deps.media.resolve(attachment.filePath),
           mime: attachment.mime,
-          caption: msg.photoCaption(code, i + 1, attachments.length),
-        }),
-      ),
+          caption: msg.photoCaption(code, i + 1, attachments.length, kind === 'video' ? 'video' : 'foto'),
+        };
+      }),
     ];
   }
 
@@ -211,61 +218,66 @@ export function createBot(deps: BotDeps): Bot {
     if (!found) return msg.notFound(code);
 
     pending.set(from, { code, until: now().getTime() + timeoutMs });
-    return msg.confirmDelete(found, listAttachments(deps.db, code).length);
+    return msg.confirmDelete(found, listAttachments(deps.db, code));
   }
 
   function confirmDelete(code: string): string {
     try {
-      return msg.deleted(code, deleteRecord(ctx, code).attachments.length);
+      return msg.deleted(code, deleteRecord(ctx, code).attachments);
     } catch (error) {
       if (error instanceof NotFoundError) return msg.notFound(code);
       throw error;
     }
   }
 
-  // --- Fotos -------------------------------------------------------------------
+  // --- Fotos y videos ------------------------------------------------------------
 
-  function attach(code: string, photo: IncomingPhoto): string {
+  function attach(code: string, file: IncomingFile, kind: msg.MediaKind): string {
     try {
-      attachPhoto(ctx, code, photo, now());
+      attachPhoto(ctx, code, file, now());
     } catch (error) {
-      if (error instanceof NotFoundError) return msg.photoNotSaved(code);
+      if (error instanceof NotFoundError) return msg.photoNotSaved(code, kind);
       throw error;
     }
-    return msg.photoSaved(code, listAttachments(deps.db, code).length);
+    return msg.photoSaved(code, kind, listAttachments(deps.db, code));
   }
 
   /**
-   * Una foto va al registro del código escrito de pie; si el pie es un
-   * comando, se crea el registro y la foto queda en él; si no, al registro
-   * del mensaje del bot que se está respondiendo.
+   * Una foto (o un video) va al registro del código escrito de pie; si el pie
+   * es un comando, se crea el registro y queda en él; si no, al registro del
+   * mensaje del bot que se está respondiendo.
    */
-  function handlePhoto(message: IncomingMessage, photo: IncomingPhoto): string {
-    if (!PHOTO_TYPES[photo.mime]) return msg.photoType;
+  function handleMedia(message: IncomingMessage, file: IncomingFile, kind: msg.MediaKind): string {
+    const problem = photoProblem(file);
+    // Un tipo que se guarda pero pesa de más, o un tipo que no se guarda (un GIF).
+    if (problem) return Object.hasOwn(MEDIA_EXTENSIONS, file.mime) ? msg.mediaTooBig(problem, kind) : msg.photoType;
     const caption = message.text.trim();
 
     const code = normalizeCode(caption);
-    if (code) return attach(code, photo);
+    if (code) return attach(code, file, kind);
 
-    // Un comando que pide campos, solo (`gasté`), no alcanza para crear nada. Uno sin campos (`tareas`) no crea nada.
+    // Un comando que pide campos, solo (`gasté`), no alcanza para crear nada. Uno sin campos (`tareas`) o una consulta no crean nada.
     const command = matchCommand(caption);
     const fields = command ? writtenFields(command.command) : [];
-    if (command && fields.length > 0 && (command.args !== '' || !fields.some(isRequired))) {
+    if (command && !command.command.query && fields.length > 0 && (command.args !== '' || !fields.some(isRequired))) {
       const result = runCommand(command, true);
-      if (!result.created) return `${result.reply}\n\n${msg.photoAfterError}`;
-      return `${result.reply}\n${attach(result.created.record.code, photo)}`;
+      if (!result.created) return `${result.reply}\n\n${msg.photoAfterError(kind)}`;
+      return `${result.reply}\n${attach(result.created.record.code, file, kind)}`;
     }
 
     const quoted = message.quoted?.fromBot ? codeInBotMessage(message.quoted.text) : null;
-    if (quoted) return attach(quoted, photo);
-    return msg.photoWhere(ex);
+    if (quoted) return attach(quoted, file, kind);
+    return msg.photoWhere(ex, kind);
   }
 
   // --- Entrada -----------------------------------------------------------------
 
   function process(from: string, message: IncomingMessage): OutgoingMessage[] {
     if (message.photoFailed) return [text(msg.photoDownloadFailed)];
-    if (message.photo) return [text(handlePhoto(message, message.photo))];
+    if (message.videoFailed === 'download') return [text(msg.videoDownloadFailed)];
+    if (message.videoFailed === 'too-big') return [text(msg.videoTooBig)];
+    if (message.photo) return [text(handleMedia(message, message.photo, 'foto'))];
+    if (message.video) return [text(handleMedia(message, message.video, 'video'))];
 
     const body = message.text.trim();
     if (body === '') return [text(msg.onlyTextAndPhotos)];
@@ -295,7 +307,7 @@ export function createBot(deps: BotDeps): Bot {
 
   /** La respuesta a una pregunta de seguimiento, o `null` si lo que escribieron no es una de las respuestas. */
   function answerQuestion(waiting: { code: string; followUp: FollowUp }, message: IncomingMessage): string | null {
-    if (message.photo || message.photoFailed) return null;
+    if (hasMedia(message)) return null;
     const said = normalizeText(message.text).replace(/[.!¡?¿]+/g, '').trim();
     const answer = waiting.followUp.answers.find((a) => a.words.some((word) => normalizeText(word) === said));
     if (!answer) return null;

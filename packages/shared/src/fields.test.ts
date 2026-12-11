@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { FieldDefinition } from './area.ts';
 import { CAMPOS_MOVIMIENTO } from './areas/finanzas/movimientos.ts';
-import { applyDefaults, formatFieldValue, parseFieldValue, parseNumberList, toInputText, validateValues } from './fields.ts';
+import {
+  applyDefaults,
+  formatFieldShort,
+  formatFieldSummary,
+  formatFieldValue,
+  isMultiline,
+  parseFieldValue,
+  parseNumberList,
+  splitLines,
+  toInputText,
+  validateValues,
+} from './fields.ts';
 
 const NOW = new Date('2026-11-16T15:00:00Z'); // 12:00 en Buenos Aires
 const campo = (key: string) => CAMPOS_MOVIMIENTO.find((f) => f.key === key)!;
@@ -195,5 +206,46 @@ describe('unidad en campos numéricos', () => {
     expect(parseFieldValue(pesoCorporal, '80,5')).toEqual({ ok: true, value: 80.5 });
     expect(formatFieldValue(pesoCorporal, 80.5)).toBe('80,5 kg');
     expect(toInputText(pesoCorporal, 80.5)).toBe('80,5');
+  });
+});
+
+describe('textos largos y el paso a paso', () => {
+  const comentarios: FieldDefinition = { key: 'comentarios', label: 'Comentarios', type: 'text', multiline: true };
+  const pasos: FieldDefinition = { key: 'pasos', label: 'Pasos', type: 'text', numbered: 'paso', maxLength: 50 };
+
+  it('splitLines saca la numeración, las viñetas y los renglones vacíos', () => {
+    expect(splitLines('1. cerrar el gas\r\n\n2) sacar el frente\n- purgar\n• probar\n* listo\n10 - fin')).toEqual([
+      'cerrar el gas',
+      'sacar el frente',
+      'purgar',
+      'probar',
+      'listo',
+      'fin',
+    ]);
+    // Un número que es parte del paso queda: "2 tornillos" no es una numeración.
+    expect(splitLines('sacar 2 tornillos\n2 tornillos más')).toEqual(['sacar 2 tornillos', '2 tornillos más']);
+    expect(splitLines(null)).toEqual([]);
+  });
+
+  it('el paso a paso se muestra numerado, y en una línea, cuántos son', () => {
+    expect(formatFieldValue(pasos, 'cerrar el gas\npurgar')).toBe('1. cerrar el gas\n2. purgar');
+    expect(formatFieldShort(pasos, 'cerrar el gas\npurgar')).toBe('2 pasos');
+    expect(formatFieldShort(pasos, 'cerrar el gas')).toBe('1 paso');
+    expect(formatFieldSummary(pasos, null)).toBe('');
+  });
+
+  it('un texto largo, en una línea, es el principio del primer renglón', () => {
+    expect(formatFieldShort(comentarios, 'pérdida en la cocina')).toBe('pérdida en la cocina');
+    expect(formatFieldShort(comentarios, 'pérdida en la cocina\nvolver el lunes')).toBe('pérdida en la cocina…');
+    expect(formatFieldShort(comentarios, 'x'.repeat(80))).toBe(`${'x'.repeat(59)}…`);
+    expect(formatFieldValue(comentarios, 'a\nb')).toBe('a\nb');
+    expect(isMultiline(comentarios) && isMultiline(pasos)).toBe(true);
+    expect(isMultiline(campo('categoria'))).toBe(false);
+  });
+
+  it('maxLength cambia el largo máximo de un texto', () => {
+    expect(parseFieldValue(pasos, 'x'.repeat(51))).toEqual({ ok: false, error: 'no puede pasar de 50 caracteres' });
+    expect(validateValues([pasos], { pasos: 'x'.repeat(51) }, 'create')).toEqual({ ok: false, errors: { pasos: 'no puede pasar de 50 caracteres' } });
+    expect(parseFieldValue(comentarios, 'x'.repeat(2001))).toEqual({ ok: false, error: 'no puede pasar de 2000 caracteres' });
   });
 });

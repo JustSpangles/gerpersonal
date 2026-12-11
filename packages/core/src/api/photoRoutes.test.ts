@@ -68,7 +68,7 @@ describe('fotos de cualquier registro', () => {
     ] as const) {
       const response = await subir('F1', body, type);
       expect(response.statusCode).toBe(400);
-      expect(response.json().campos).toEqual({ foto: 'tiene que ser una foto JPG, PNG o WebP' });
+      expect(response.json().campos).toEqual({ foto: 'tiene que ser una foto JPG, PNG o WebP, o un video MP4' });
     }
     expect((await get('/registros/F1/fotos')).json()).toEqual({ fotos: [] });
   });

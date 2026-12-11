@@ -1,5 +1,5 @@
 import { createReadStream, statSync } from 'node:fs';
-import { PHOTO_EXTENSIONS, type BackupResponse } from '@ger/shared';
+import { MEDIA_EXTENSIONS, type BackupResponse } from '@ger/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import type { Db } from '../db/database.ts';
 import { snapshotDatabase } from '../db/snapshot.ts';
@@ -23,8 +23,8 @@ export interface BackupRoutesOptions {
   tmpDir: string;
 }
 
-/** Extensión → tipo, para mandar cada foto con su `Content-Type`. */
-const MIME_BY_EXTENSION = Object.fromEntries(Object.entries(PHOTO_EXTENSIONS).map(([mime, extension]) => [extension, mime]));
+/** Extensión → tipo, para mandar cada foto o video con su `Content-Type`. */
+const MIME_BY_EXTENSION = Object.fromEntries(Object.entries(MEDIA_EXTENSIONS).map(([mime, extension]) => [extension, mime]));
 
 /**
  * Valida una ruta dentro de `data/media/` pedida por la PC: partes con

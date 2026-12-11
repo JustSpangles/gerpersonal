@@ -7,6 +7,12 @@
   background: var(--color-surface-alt);
 }
 
+/* Un video se ve entero, sin recortar, sobre fondo oscuro. */
+.video {
+  object-fit: contain;
+  background: var(--color-text);
+}
+
 .placeholder {
   display: flex;
   align-items: center;

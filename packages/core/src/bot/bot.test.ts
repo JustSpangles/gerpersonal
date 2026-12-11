@@ -84,12 +84,12 @@ describe('ayuda y mensajes que no entiende', () => {
     expect(reply).toContain(
       '🏋️ *Gimnasio*\n• *hice* (ejercicio): anotar un ejercicio\n• *peso* (me pesé): anotar tu peso\n• *progreso*: guardar una foto de progreso',
     );
-    expect(reply).toContain('_Más adelante: Salud, Trabajo (gasista), Alimentación y Sobre mí._');
+    expect(reply).toContain('_Más adelante: Salud, Alimentación y Sobre mí._');
   });
 
   it('lo que no es un comando, y lo que no es texto ni foto', async () => {
     expect(await t.say('hola che, ¿cómo andás?')).toBe('🤔 No entendí «hola che, ¿cómo andás?». Escribí *ayuda* para ver los comandos.');
-    expect(await t.say('')).toBe('🤔 Por ahora entiendo texto y fotos. Escribí *ayuda* para ver los comandos.');
+    expect(await t.say('')).toBe('🤔 Por ahora entiendo texto, fotos y videos. Escribí *ayuda* para ver los comandos.');
   });
 
   it('si algo falla adentro, avisa y sigue', async () => {
@@ -271,7 +271,7 @@ describe('fotos', () => {
   it('registros que no existen y archivos que no son fotos', async () => {
     expect(await t.say('', photo('F9'))).toBe('⚠️ No existe el registro F9, así que no guardé la foto.');
     expect(await t.say('', { photo: { data: new Uint8Array([1]), mime: 'application/pdf' }, text: 'F1' })).toBe(
-      '⚠️ Solo guardo fotos (JPG, PNG o WebP).',
+      '⚠️ Solo guardo fotos (JPG, PNG o WebP) y videos MP4.',
     );
     expect(listAttachments(t.ctx.db, 'F1')).toEqual([]);
   });

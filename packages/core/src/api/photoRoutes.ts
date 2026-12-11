@@ -1,5 +1,5 @@
 import { createReadStream, existsSync } from 'node:fs';
-import { MAX_PHOTO_BYTES, type FotoResponse, type FotosResponse } from '@ger/shared';
+import { MAX_PHOTO_BYTES, MAX_VIDEO_BYTES, type FotoResponse, type FotosResponse } from '@ger/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { NotFoundError } from '../records/errors.ts';
 import {
@@ -14,12 +14,14 @@ import {
 } from '../records/service.ts';
 
 /**
- * Fotos de cualquier registro, para la PC (el bot las guarda por su lado).
- * Todas piden el token, como el resto de la API.
+ * Fotos y videos de cualquier registro, para la PC (el bot los guarda por su
+ * lado). Las rutas dicen "fotos" de cuando solo había fotos: un video va por
+ * el mismo camino. Todas piden el token, como el resto de la API.
  *
- * Para subir, la foto va tal cual en el cuerpo, con su `Content-Type`
- * (`image/jpeg`, `image/png` o `image/webp`): así no hace falta `multipart`
- * ni ninguna dependencia nueva.
+ * Para subir, el archivo va tal cual en el cuerpo, con su `Content-Type`
+ * (`image/jpeg`, `image/png`, `image/webp` o `video/mp4`): así no hace falta
+ * `multipart` ni ninguna dependencia nueva. El límite depende del tipo: fotos
+ * hasta 15 MB y videos hasta 100 MB.
  */
 
 export interface PhotoRoutesOptions {
@@ -37,13 +39,17 @@ function photoId(text: string): number {
 }
 
 export const photoRoutes: FastifyPluginAsync<PhotoRoutesOptions> = async (app, { ctx }) => {
-  // Solo en este plugin: el resto de la API sigue recibiendo JSON.
+  // Solo en este plugin: el resto de la API sigue recibiendo JSON. La ruta no
+  // tiene `bodyLimit` propio: así vale el de cada tipo.
   app.addContentTypeParser(/^image\//, { parseAs: 'buffer', bodyLimit: MAX_PHOTO_BYTES }, (_request, body, done) => done(null, body));
+  app.addContentTypeParser(/^video\//, { parseAs: 'buffer', bodyLimit: MAX_VIDEO_BYTES }, (_request, body, done) => done(null, body));
 
-  // Una foto demasiado grande; los demás errores siguen al manejador del servidor.
-  app.setErrorHandler((error, _request, reply) => {
+  // Una foto o un video demasiado grande; los demás errores siguen al manejador del servidor.
+  app.setErrorHandler((error, request, reply) => {
     if ((error as { code?: string }).code === 'FST_ERR_CTP_BODY_TOO_LARGE') {
-      return reply.code(413).send({ error: `La foto pasa de ${MAX_PHOTO_BYTES / 1024 / 1024} MB` });
+      const video = (request.headers['content-type'] ?? '').toLowerCase().startsWith('video/');
+      const text = video ? `El video pasa de ${MAX_VIDEO_BYTES / 1024 / 1024} MB` : `La foto pasa de ${MAX_PHOTO_BYTES / 1024 / 1024} MB`;
+      return reply.code(413).send({ error: text });
     }
     throw error;
   });
@@ -53,7 +59,7 @@ export const photoRoutes: FastifyPluginAsync<PhotoRoutesOptions> = async (app, {
     return { fotos: listAttachments(ctx.db, record.code).map(toFoto) };
   });
 
-  app.post<CodeParams & { Body: unknown }>('/registros/:code/fotos', { bodyLimit: MAX_PHOTO_BYTES }, async (request, reply) => {
+  app.post<CodeParams & { Body: unknown }>('/registros/:code/fotos', async (request, reply) => {
     if (!Buffer.isBuffer(request.body)) throw notAPhoto();
     const mime = (request.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase();
     const attachment = attachPhoto(ctx, request.params.code, { data: request.body, mime });

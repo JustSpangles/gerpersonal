@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
-import { nowTime, PHOTO_EXTENSIONS, todayISO } from '@ger/shared';
+import { MEDIA_EXTENSIONS, nowTime, todayISO } from '@ger/shared';
 
 /**
- * Archivos de los registros (fotos), en `data/media/`. En la base se guarda
+ * Archivos de los registros (fotos y videos), en `data/media/`. En la base se guarda
  * la ruta relativa a esa carpeta, siempre con `/` (sirve igual en Windows y en Android).
  *
  * Los archivos van en una carpeta por mes y con un nombre que se lee solo:
@@ -11,8 +11,8 @@ import { nowTime, PHOTO_EXTENSIONS, todayISO } from '@ger/shared';
  * uno con ese nombre, se le suma `_2`, `_3`…
  */
 
-/** Tipos de foto que se guardan → extensión del archivo. */
-export const PHOTO_TYPES: Readonly<Record<string, string>> = PHOTO_EXTENSIONS;
+/** Tipos de archivo que se guardan (fotos y videos) → extensión del archivo. */
+export const MEDIA_TYPES: Readonly<Record<string, string>> = MEDIA_EXTENSIONS;
 
 export interface MediaStore {
   /** Ruta absoluta de `data/media/`. */
@@ -45,7 +45,7 @@ export function createMediaStore(dir: string): MediaStore {
     dir: root,
 
     save(code, data, mime, now = new Date()) {
-      const extension = PHOTO_TYPES[mime];
+      const extension = Object.hasOwn(MEDIA_TYPES, mime) ? MEDIA_TYPES[mime] : undefined;
       if (!extension) throw new Error(`Tipo de archivo no soportado: ${mime}`);
       if (!/^[A-Z]\d+$/.test(code)) throw new Error(`Código inválido: ${code}`);
 
